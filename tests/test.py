@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
     Prehashed, decode_dss_signature, encode_dss_signature)
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM, ChaCha20Poly1305
+from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.poly1305 import Poly1305
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -182,6 +183,49 @@ class Primitives(unittest.TestCase):
                 cases.append((rounds, (f"pbkdf{bits}", password, salt, number(rounds), number(size)),
                               hashlib.pbkdf2_hmac(f"sha{bits}", password, salt, rounds, size)))
             cases.append(("no rounds", (f"pbkdf{bits}", b"p", b"s", number(0), number(8)), FAIL))
+        self.check(cases)
+
+    def test_blake2b(self):
+        cases = []
+        for n in [*range(260), 1000, 4096, 100001]:
+            data = rng.randbytes(n)
+            for size in (64, n % 64 + 1):
+                cases.append((n, ("blake2b", data, number(size)), hashlib.blake2b(data, digest_size=size).digest()))
+        self.check(cases)
+
+    def test_argon2id(self):
+        def call(password, salt, secret, context, memory, passes, lanes, size):
+            costs = b"".join(map(number, (memory, passes, lanes, size)))
+            return "argon2id", password, salt, secret, context, costs
+
+        # RFC 9106, section 5.3.
+        cases = [("RFC", call(b"\1" * 32, b"\2" * 16, b"\3" * 8, b"\4" * 12, 32, 3, 4, 32), h(
+            "0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659"))]
+        for memory, passes, lanes, size in (
+            (8, 1, 1, 4), (8, 5, 1, 64), (9, 1, 1, 65), (15, 2, 1, 32), (16, 2, 2, 33), (64, 3, 4, 96),
+            (100, 2, 3, 97), (333, 4, 7, 128), (512, 1, 1, 1024), (513, 2, 1, 63), (1024, 1, 1, 32),
+            (2500, 2, 2, 32), (4096, 3, 1, 32), (8192, 1, 4, 200), (65536, 3, 4, 32),
+        ):
+            for extra in (0, rng.randrange(1, 200)):
+                password, salt = rng.randbytes(memory % 150), rng.randbytes(8 + size % 30)
+                secret, context = rng.randbytes(extra), rng.randbytes(extra // 2)
+                want = Argon2id(salt=salt, length=size, iterations=passes, lanes=lanes, memory_cost=memory,
+                                ad=context or None, secret=secret or None).derive(password)
+                cases.append(((memory, passes, lanes, size),
+                              call(password, salt, secret, context, memory, passes, lanes, size), want))
+        salt = bytes(8)
+        for label, *arguments in (
+            ("short salt", salt[1:], 64, 1, 1, 32),
+            ("short output", salt, 64, 1, 1, 3),
+            ("little memory", salt, 31, 1, 4, 32),
+            ("no memory", salt, 0, 1, 1, 32),
+            ("no passes", salt, 64, 0, 1, 32),
+            ("no lanes", salt, 64, 1, 0, 32),
+            ("too many passes", salt, 64, 2**32, 1, 32),
+            ("too many lanes", salt, 2**32 - 1, 1, 2**24, 32),
+            ("too much memory", salt, 2**32, 1, 1, 32),
+        ):
+            cases.append((label, call(b"password", arguments[0], b"", b"", *arguments[1:]), FAIL))
         self.check(cases)
 
     def test_poly1305(self):

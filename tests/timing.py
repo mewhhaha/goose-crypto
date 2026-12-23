@@ -16,7 +16,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OPERATIONS = {
-    "h": "HMAC-SHA-1, HMAC-SHA-256 and HMAC-SHA-512",
+    "h": "BLAKE2b, HMAC-SHA-1, HMAC-SHA-256 and HMAC-SHA-512",
     "k": "PBKDF2 and HKDF",
     "c": "ChaCha20-Poly1305 seal",
     "n": "XChaCha20-Poly1305 seal",

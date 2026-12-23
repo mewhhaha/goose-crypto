@@ -10,6 +10,8 @@ import crypto.x25519;
 import crypto.ed25519;
 import crypto.sha1;
 import crypto.p256;
+import crypto.blake2b;
+import crypto.argon2;
 
 const TIME: i64 = 250000000;    // nanoseconds a measurement must last
 
@@ -42,6 +44,7 @@ fn main() {
     for size in [64, 16384] {
         measure("sha256", size) { data[0] = crypto::sha256(data[..size])[0]; };
         measure("sha512", size) { data[0] = crypto::sha512(data[..size])[0]; };
+        measure("blake2b", size) { data[0] = crypto::blake2b(data[..size])[0]; };
         measure("hmac-sha256", size) { data[0] = crypto::hmac_sha256(key, data[..size])[0]; };
         measure("hmac-sha1", size) { data[0] = crypto::hmac_sha1(key, data[..size])[0]; };
         measure("chacha20-poly1305", size) {
@@ -63,4 +66,6 @@ fn main() {
     measure("p256-shared", 0) { assert(crypto::p256_shared(key, point, shared)); };
     measure("ecdsa-p256-sign", 0) { assert(crypto::ecdsa_p256_sign(key, shared, signature)); };
     measure("ecdsa-p256-verify", 0) { assert(crypto::ecdsa_p256_verify(point, shared, signature)); };
+    let cost = crypto::Argon2 { lanes: 1 };
+    measure("argon2id", 0) { assert(crypto::argon2id(cost, shared, nonce, shared)); };
 }

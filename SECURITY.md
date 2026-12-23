@@ -11,10 +11,11 @@ reviewed library wherever real secrets are involved.
   signatures, noncanonical values, small-order points and points off the
   curve. It compares random inputs of many lengths with OpenSSL, and
   XChaCha20-Poly1305 with libsodium.
+  Argon2id also has to match RFC 9106's test vector.
 - **Timing.** `tests/timing.py` lists every instruction address and memory
   address the compiled program touches, using Valgrind. The lists must be
-  identical for different secrets. It checks HMAC, PBKDF2, HKDF, sealing with
-  all three AEADs, AES counter mode, the TLS 1.2 key derivation, X25519,
+  identical for different secrets. It checks BLAKE2b, HMAC, PBKDF2, HKDF,
+  sealing with all three AEADs, AES counter mode, the TLS 1.2 key derivation, X25519,
   Ed25519 signing, P-256 key exchange, ECDSA signing and `equal`.
 
 ## What they do not cover
@@ -33,6 +34,10 @@ reviewed library wherever real secrets are involved.
 - The library creates no keys. Pass keys and seeds from the operating system,
   such as `os`'s `random_bytes`. Only `seal_secret` draws random bytes
   itself, and only for its nonce.
+- Argon2id is not constant time, by design. After the first half of its first
+  pass, the password decides which memory it reads. Someone who shares the
+  CPU's cache may use that to test guesses for less memory. The password also
+  stays in memory, like every secret here.
 - Reusing a nonce with the same key breaks every AEAD here. Only
   `seal_secret` picks the nonce itself. The others leave it to the caller.
 - `open_secret` cannot tell that a sealed secret was replaced by an older one
@@ -62,3 +67,4 @@ reviewed library wherever real secrets are involved.
 4. The masked products in `aes_gcm.goose`.
 5. The limb bounds in `mont_mul` in `montgomery.goose` and `p256_field_mul` in
    `p256.goose`, and the nonce generation in `ecdsa_p256_sign`.
+6. The choice of blocks in `argon2_segment` in `argon2.goose`.

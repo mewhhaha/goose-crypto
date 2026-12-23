@@ -11,7 +11,8 @@ OpenSSL, may only appear as a test reference.
   masks, as `field_swap` does, and compare with `equal`.
 - Only `ed25519_verify`, `ecdsa_p256_verify`, the reading of public keys and
   DER signatures, and code that these alone call may take a time that depends
-  on their input, because all of it is public.
+  on their input, because all of it is public. Argon2id is the one exception:
+  its specification makes memory addresses depend on the password.
 - Abort on lengths that are a mistake in the caller's code. Return false for
   anything an attacker can cause.
 - Check a tag before touching the data it covers.
