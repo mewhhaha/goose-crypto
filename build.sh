@@ -29,9 +29,9 @@ unpack() {
 if [[ -n "${GOOSEW:-}" ]]; then
     goosew_bin="$GOOSEW"
 else
-    pkg=goose-to-wasm-v2026.6-18-linux-x64
-    unpack "https://github.com/mewhhaha/goose-to-wasm/releases/download/v2026.6-18/$pkg.tar.gz" \
-        39083d4f19847448574878d76729a34098663450b2c7aaeeaa92371bdce6963c
+    pkg=goose-to-wasm-v2026.6-20-linux-x64
+    unpack "https://github.com/mewhhaha/goose-to-wasm/releases/download/v2026.6-20/$pkg.tar.gz" \
+        c354a565381baf6db98931e118c3edc817a9a3ba312c9a41d1fac07ed6f736c7
     goosew_bin="$unpacked/$pkg/bin/goosew"
 fi
 if [[ -n "${WTIME_AOT:-}" ]]; then

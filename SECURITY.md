@@ -9,7 +9,8 @@ reviewed library wherever real secrets are involved.
 - **Results.** `tests/test.py` runs Project Wycheproof's vectors, at a pinned
   revision, for all primitives they cover, including forged tags and
   signatures, noncanonical values, small-order points and points off the
-  curve. It compares random inputs of many lengths with OpenSSL, and XChaCha20-Poly1305 with libsodium.
+  curve. It compares random inputs of many lengths with OpenSSL, and
+  XChaCha20-Poly1305 with libsodium.
 - **Timing.** `tests/timing.py` lists every instruction address and memory
   address the compiled program touches, using Valgrind. The lists must be
   identical for different secrets. It checks HMAC, PBKDF2, HKDF, sealing with
