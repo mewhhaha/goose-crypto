@@ -12,6 +12,11 @@ import crypto.secret;
 import crypto.aes_gcm;
 import crypto.x25519;
 import crypto.ed25519;
+import crypto.aes;
+import crypto.sha1;
+import crypto.tls12;
+import crypto.crc32;
+import crypto.p256;
 
 const HEX: const u8[:] = "0123456789abcdef";
 
@@ -74,6 +79,8 @@ fn main() {
         field(line, at, e);
         var d32: u8[32] = [0; 32];
         var d48: u8[48] = [0; 48];
+        var d65: u8[65] = [0; 65];
+        var d20: u8[20] = [0; 20];
         var d64: u8[64] = [0; 64];
         var tag: u8[16] = [0; 16];
         if op == "sha256" {
@@ -162,6 +169,45 @@ fn main() {
             show(true, crypto::ed25519_sign(a, b), out);
         } else if op == "ed-verify" {
             show(crypto::ed25519_verify(a, b, c), "", out);
+        } else if op == "sha1" {
+            var s = crypto::Sha1 {};
+            pieces(s, a);
+            crypto::finish(s, d20);
+            assert(crypto::equal(d20, crypto::sha1(a)));
+            show(true, d20, out);
+        } else if op == "hmac1" {
+            show(true, crypto::hmac_sha1(a, b), out);
+        } else if op == "prf256" || op == "prf384" {
+            for _ in number(d) { e.push(0); }
+            if op == "prf256" { crypto::tls12_prf(crypto::Sha256 {}, a, b, c, e); }
+            else { crypto::tls12_prf(crypto::sha384_state(), a, b, c, e); }
+            show(true, e, out);
+        } else if op == "crc32" {
+            let sum = crypto::crc32(a);
+            let half = a.len / 2;
+            assert(crypto::crc32(crypto::crc32(a[..half]), a[half..]) == sum);
+            show(true, [(sum >> 24) as! u8, (sum >> 16) as! u8, (sum >> 8) as! u8, sum as! u8], out);
+        } else if op == "aes-ctr" {
+            let k = crypto::aes_keyed(a);
+            crypto::aes_ctr32_xor(k, b, c);
+            show(true, c, out);
+        } else if op == "p256-public" {
+            let ok = crypto::p256_public(a, d65);
+            show(ok, d65, out);
+        } else if op == "p256-shared" {
+            let ok = crypto::p256_shared(a, b, d32);
+            show(ok, d32, out);
+        } else if op == "ecdsa-sign" {
+            let ok = crypto::ecdsa_p256_sign(a, b, d64);
+            show(ok, d64, out);
+        } else if op == "ecdsa-verify" {
+            show(crypto::ecdsa_p256_verify(a, b, c), "", out);
+        } else if op == "der-write" {
+            crypto::ecdsa_der_write(a, e);
+            show(true, e, out);
+        } else if op == "der-read" {
+            let ok = crypto::ecdsa_der_read(a, d64);
+            show(ok, d64, out);
         } else if op == "equal" {
             show(crypto::equal(a, b), "", out);
         } else {

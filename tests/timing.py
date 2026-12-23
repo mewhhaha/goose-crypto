@@ -16,13 +16,16 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OPERATIONS = {
-    "h": "HMAC-SHA-256 and HMAC-SHA-512",
+    "h": "HMAC-SHA-1, HMAC-SHA-256 and HMAC-SHA-512",
     "k": "PBKDF2 and HKDF",
     "c": "ChaCha20-Poly1305 seal",
     "n": "XChaCha20-Poly1305 seal",
     "g": "AES-GCM key setup and seal",
     "x": "X25519",
     "s": "Ed25519 sign",
+    "t": "TLS 1.2 key derivation and AES counter mode",
+    "p": "P-256 public key and shared secret",
+    "d": "ECDSA P-256 sign",
     "e": "equal",
     "v": "control that leaks",
 }
@@ -48,6 +51,10 @@ def trace(operation, secret):
 def secrets(operation):
     rng = random.Random(operation)
     chosen = [bytes(128), b"\xff" * 128, *(rng.randbytes(128) for _ in range(4))]
+    if operation in "pd":
+        # Private keys are 1 to the group order minus 1. Include both ends.
+        order = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
+        chosen[:2] = [n.to_bytes(32, "big") + bytes(96) for n in (1, order - 1)]
     if operation == "e":
         # Two 48-byte halves that differ in one byte, in different places.
         half = rng.randbytes(48)
