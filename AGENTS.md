@@ -9,8 +9,9 @@ OpenSSL, may only appear as a test reference.
 - **Secrets never choose a branch, an index or a loop count.** Keys, nonces
   derived from keys, plaintext and unverified tags all count as secret. Use
   masks, as `field_swap` does, and compare with `equal`.
-- Only `ed25519_verify` and the code it alone calls may take a time that
-  depends on their input, because all of it is public.
+- Only `ed25519_verify`, `ecdsa_p256_verify`, the reading of public keys and
+  DER signatures, and code that these alone call may take a time that depends
+  on their input, because all of it is public.
 - Abort on lengths that are a mistake in the caller's code. Return false for
   anything an attacker can cause.
 - Check a tag before touching the data it covers.

@@ -20,6 +20,7 @@ BULK = {
     "sha256": ["-evp", "sha256"],
     "sha512": ["-evp", "sha512"],
     "hmac-sha256": ["-hmac", "sha256"],
+    "hmac-sha1": ["-hmac", "sha1"],
     "chacha20-poly1305": ["-evp", "chacha20-poly1305"],
     "aes-128-gcm": ["-evp", "aes-128-gcm"],
     "aes-256-gcm": ["-evp", "aes-256-gcm"],
@@ -43,6 +44,11 @@ def openssl(portable):
     # then verifications per second.
     rate = re.search(r"^\+F5:.*:([\d.]+):[\d.]+$", speed(["ecdhx25519"], portable), re.M)
     yield "x25519", 0, 1e9 / float(rate[1])
+    rate = re.search(r"^\+F5:.*:([\d.]+):[\d.]+$", speed(["ecdhp256"], portable), re.M)
+    yield "p256-shared", 0, 1e9 / float(rate[1])
+    rates = re.search(r"^\+F4:.*:([\d.]+):([\d.]+)$", speed(["ecdsap256"], portable), re.M)
+    yield "ecdsa-p256-sign", 0, 1e9 / float(rates[1])
+    yield "ecdsa-p256-verify", 0, 1e9 / float(rates[2])
     rates = re.search(r"^\+F6:.*:([\d.]+):([\d.]+)$", speed(["ed25519"], portable), re.M)
     yield "ed25519-sign", 0, 1e9 / float(rates[1])
     yield "ed25519-verify", 0, 1e9 / float(rates[2])

@@ -14,17 +14,22 @@ the tests cover and what a review should look at.
 | `crypto.secret` | `seal_secret` and `open_secret`, for storing secrets |
 | `crypto.sha256` | SHA-256 |
 | `crypto.sha512` | SHA-384 and SHA-512 |
-| `crypto.hmac` | HMAC over any of the three hashes |
-| `crypto.kdf` | HKDF and PBKDF2 over any of the three hashes |
+| `crypto.hmac` | HMAC over any of the hashes here |
+| `crypto.kdf` | HKDF and PBKDF2 over any of the SHA-2 hashes |
 | `crypto.chacha20_poly1305` | ChaCha20-Poly1305 |
 | `crypto.xchacha20_poly1305` | The same with a 24-byte nonce, safe to pick at random |
 | `crypto.aes_gcm` | AES-GCM with 128, 192 or 256-bit keys |
 | `crypto.x25519` | X25519 key exchange |
 | `crypto.ed25519` | Ed25519 signatures |
+| `crypto.p256` | P-256 ECDH key exchange and ECDSA signatures |
+| `crypto.aes` | `aes_ctr32_xor`, AES counter mode without a tag |
+| `crypto.sha1` | SHA-1 and HMAC-SHA1, for SRTP and STUN only |
+| `crypto.tls12` | The TLS and DTLS 1.2 key derivation |
+| `crypto.crc32` | CRC-32, a checksum without security |
 | `crypto.support` | `equal`, a comparison that does not reveal where bytes differ |
 
-P-256, P-384, RSA, X.509 and TLS are not included. For those in Goose, see
-[SorinS/goose-crypto](https://github.com/SorinS/goose-crypto), an unrelated
+P-384, RSA, X.509 and the TLS protocol are not included. For those in Goose,
+see [SorinS/goose-crypto](https://github.com/SorinS/goose-crypto), an unrelated
 and much larger project of the same name. Its recent versions rely on C
 helpers, which the direct Wasm path cannot link.
 
@@ -89,6 +94,39 @@ The second argument says what the secret is for, so that nobody can swap one
 sealed secret for another. The key must be random. To use a password, derive
 the key with `pbkdf2` and a stored random salt.
 
+P-256 is there for protocols that require it, such as WebRTC's DTLS. A
+private key is 32 random bytes and a public key is a 65-byte uncompressed
+point:
+
+```goose
+import std;
+import os;
+import crypto.p256;
+import crypto.sha256;
+
+fn main() {
+    var secret: u8[32] = [0; 32];
+    var public: u8[65] = [0; 65];
+    loop {
+        assert(random_bytes(secret));
+        // False for about one draw in 2^32. Then draw again.
+        if crypto::p256_public(secret, public) { break; }
+    }
+
+    // False if the peer's key is not a point on the curve.
+    var shared: u8[32] = [0; 32];
+    assert(crypto::p256_shared(secret, public, shared));
+
+    let digest = crypto::sha256("message");
+    var signature: u8[64] = [0; 64];        // r, then s
+    assert(crypto::ecdsa_p256_sign(secret, digest, signature));
+    assert(crypto::ecdsa_p256_verify(public, digest, signature));
+
+    var der: u8[>..] = [];                  // as certificates and TLS want it
+    crypto::ecdsa_der_write(signature, der);
+}
+```
+
 [src/hash.goose](src/hash.goose) is a complete program that hashes stdin:
 
 ```sh
@@ -104,40 +142,46 @@ AES-GCM ran 2.5 times slower and X25519 almost 5 times.
 ## Speed
 
 **OpenSSL is faster at everything here.**
-Against its portable code, bulk hashing and AES-GCM run at half to two thirds
-of the speed, and ChaCha20-Poly1305 at under a third. Against its default
-code, which uses the CPU's SHA and AES instructions, SHA-256 is 8 times
-slower and AES-GCM about 200 times. Goose cannot reach those instructions through
+Against its portable code, bulk SHA-2 and AES-GCM run at half to two thirds
+of the speed, and ChaCha20-Poly1305 and SHA-1 at about a quarter. Against its
+default code, which uses the CPU's SHA and AES instructions, SHA-256 is 8
+times slower and AES-GCM about 200 times. Goose cannot reach those instructions through
 Wasm. A constant-time AES in software also costs far more than one with
-lookup tables, which can leak the key through the cache.
+lookup tables, which can leak the key through the cache. P-256 key exchange
+and verifying are about 9 times slower than OpenSSL, and signing 24 times.
 
 | Primitive | Input | goose-crypto | OpenSSL | OpenSSL, portable code |
 |---|---|---:|---:|---:|
-| sha256 | 64 B | 0.91 µs | 0.20 µs | 0.50 µs |
-| sha512 | 64 B | 0.78 µs | 0.36 µs | 0.39 µs |
-| hmac-sha256 | 64 B | 2.41 µs | 0.29 µs | 0.77 µs |
-| chacha20-poly1305 | 64 B | 1.19 µs | 0.12 µs | 0.16 µs |
-| aes-128-gcm | 64 B | 1.83 µs | 0.02 µs | 0.61 µs |
-| aes-256-gcm | 64 B | 2.20 µs | 0.02 µs | 0.76 µs |
-| sha256 | 16 KiB | 168 MB/s | 1,403 MB/s | 319 MB/s |
-| sha512 | 16 KiB | 267 MB/s | 612 MB/s | 519 MB/s |
-| hmac-sha256 | 16 KiB | 162 MB/s | 1,395 MB/s | 320 MB/s |
-| chacha20-poly1305 | 16 KiB | 140 MB/s | 3,373 MB/s | 473 MB/s |
-| aes-128-gcm | 16 KiB | 66 MB/s | 14,536 MB/s | 99 MB/s |
-| aes-256-gcm | 16 KiB | 55 MB/s | 12,072 MB/s | 82 MB/s |
-| x25519 | one operation | 109.98 µs | 37.09 µs | 40.45 µs |
-| ed25519-sign | one operation | 263.12 µs | 42.77 µs | 42.58 µs |
-| ed25519-verify | one operation | 208.02 µs | 114.96 µs | 112.22 µs |
+| sha256 | 64 B | 0.72 µs | 0.13 µs | 0.37 µs |
+| sha512 | 64 B | 0.56 µs | 0.26 µs | 0.28 µs |
+| hmac-sha256 | 64 B | 1.79 µs | 0.21 µs | 0.56 µs |
+| hmac-sha1 | 64 B | 2.13 µs | 0.21 µs | 0.33 µs |
+| chacha20-poly1305 | 64 B | 0.95 µs | 0.09 µs | 0.12 µs |
+| aes-128-gcm | 64 B | 1.35 µs | 0.02 µs | 0.45 µs |
+| aes-256-gcm | 64 B | 1.62 µs | 0.02 µs | 0.58 µs |
+| sha256 | 16 KiB | 227 MB/s | 1,860 MB/s | 435 MB/s |
+| sha512 | 16 KiB | 367 MB/s | 808 MB/s | 694 MB/s |
+| hmac-sha256 | 16 KiB | 224 MB/s | 1,847 MB/s | 431 MB/s |
+| hmac-sha1 | 16 KiB | 203 MB/s | 2,041 MB/s | 886 MB/s |
+| chacha20-poly1305 | 16 KiB | 168 MB/s | 4,051 MB/s | 630 MB/s |
+| aes-128-gcm | 16 KiB | 90 MB/s | 18,010 MB/s | 145 MB/s |
+| aes-256-gcm | 16 KiB | 75 MB/s | 15,304 MB/s | 110 MB/s |
+| x25519 | one operation | 83.65 µs | 28.00 µs | 30.42 µs |
+| ed25519-sign | one operation | 195.82 µs | 32.27 µs | 32.22 µs |
+| ed25519-verify | one operation | 156.74 µs | 88.04 µs | 88.09 µs |
+| p256-shared | one operation | 418.94 µs | 46.47 µs | 41.74 µs |
+| ecdsa-p256-sign | one operation | 460.60 µs | 18.89 µs | 20.22 µs |
+| ecdsa-p256-verify | one operation | 529.81 µs | 60.08 µs | 56.00 µs |
 
 Each number is the fastest of five rounds on one thread of a shared
-2.1 GHz Intel Xeon, which slowed some rounds by half. OpenSSL is 3.0.13 as
+2.3 GHz Intel Xeon, where other work slows some rounds. OpenSSL is 3.0.13 as
 Ubuntu builds it. The portable column hides the CPU's crypto and vector
 instructions from OpenSSL, which leaves its plain x86-64 code. The
 [samples](docs/benchmarks/first.tsv) include every round. To repeat it, run
 `./build.sh tests/bench.goose` and then `python3 tests/bench.py`.
 
 Building the test program, which contains every primitive, takes about
-0.1 seconds and gives a 440 KB executable.
+0.1 seconds and gives a 660 KB executable.
 
 ## Tests
 

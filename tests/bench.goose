@@ -8,6 +8,8 @@ import crypto.chacha20_poly1305;
 import crypto.aes_gcm;
 import crypto.x25519;
 import crypto.ed25519;
+import crypto.sha1;
+import crypto.p256;
 
 const TIME: i64 = 250000000;    // nanoseconds a measurement must last
 
@@ -41,6 +43,7 @@ fn main() {
         measure("sha256", size) { data[0] = crypto::sha256(data[..size])[0]; };
         measure("sha512", size) { data[0] = crypto::sha512(data[..size])[0]; };
         measure("hmac-sha256", size) { data[0] = crypto::hmac_sha256(key, data[..size])[0]; };
+        measure("hmac-sha1", size) { data[0] = crypto::hmac_sha1(key, data[..size])[0]; };
         measure("chacha20-poly1305", size) {
             crypto::chacha20_poly1305_seal(key, nonce, "", data[..size], tag);
         };
@@ -54,4 +57,10 @@ fn main() {
     let public = crypto::ed25519_public(key);
     signature = crypto::ed25519_sign(key, "message");
     measure("ed25519-verify", 0) { assert(crypto::ed25519_verify(public, "message", signature)); };
+    var shared = key;
+    var point: u8[65] = [0; 65];
+    assert(crypto::p256_public(key, point));
+    measure("p256-shared", 0) { assert(crypto::p256_shared(key, point, shared)); };
+    measure("ecdsa-p256-sign", 0) { assert(crypto::ecdsa_p256_sign(key, shared, signature)); };
+    measure("ecdsa-p256-verify", 0) { assert(crypto::ecdsa_p256_verify(point, shared, signature)); };
 }
