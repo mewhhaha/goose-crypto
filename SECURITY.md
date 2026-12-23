@@ -28,8 +28,9 @@ reviewed library wherever real secrets are involved.
 ## What a caller must know
 
 - Secrets are **not erased** from memory after use.
-- The library creates no random numbers. Pass keys and seeds from the
-  operating system, such as `os`'s `random_bytes`.
+- The library creates no keys. Pass keys and seeds from the operating system,
+  such as `os`'s `random_bytes`. Only `seal_secret` draws random bytes
+  itself, and only for its nonce.
 - Reusing a nonce with the same key breaks every AEAD here. Only
   `seal_secret` picks the nonce itself. The others leave it to the caller.
 - `open_secret` cannot tell that a sealed secret was replaced by an older one
