@@ -16,6 +16,8 @@ the tests cover and what a review should look at.
 | `crypto.sha512` | SHA-384 and SHA-512 |
 | `crypto.hmac` | HMAC over any of the hashes here |
 | `crypto.kdf` | HKDF and PBKDF2 over any of the SHA-2 hashes |
+| `crypto.argon2` | Argon2id, for making a key from a password |
+| `crypto.blake2b` | BLAKE2b |
 | `crypto.chacha20_poly1305` | ChaCha20-Poly1305 |
 | `crypto.xchacha20_poly1305` | The same with a 24-byte nonce, safe to pick at random |
 | `crypto.aes_gcm` | AES-GCM with 128, 192 or 256-bit keys |
@@ -91,8 +93,29 @@ fn main() {
 ```
 
 The second argument says what the secret is for, so that nobody can swap one
-sealed secret for another. The key must be random. To use a password, derive
-the key with `pbkdf2` and a stored random salt.
+sealed secret for another. The library leaves it to you where the key lives.
+It must be random, or come from a password through Argon2id:
+
+```goose
+import std;
+import os;
+import crypto.argon2;
+
+fn main() {
+    var salt: u8[16] = [0; 16];     // store it next to the sealed secret
+    assert(random_bytes(salt));
+    var key: u8[32] = [0; 32];
+    assert(crypto::argon2id(crypto::Argon2 {}, "a long password", salt, key));
+}
+```
+
+`Argon2 {}` costs 64 MiB of memory, three passes and four lanes, which
+[RFC 9106](https://www.rfc-editor.org/rfc/rfc9106#section-4) recommends when
+its first choice of 2 GiB is too much. Set `memory` (in KiB), `passes` and
+`lanes` to change that, and store them too, because the same password gives
+another key at another cost. The memory comes from one of the program's stacks,
+where goosew reserves 64 MiB by default. That is slightly too little, so build
+with `--wasm-stack-reserve 256M`, as `build.sh` does, or the program aborts.
 
 P-256 is there for protocols that require it, such as WebRTC's DTLS. A
 private key is 32 random bytes and a public key is a 65-byte uncompressed
@@ -181,8 +204,15 @@ x86-64 code. The [samples](docs/benchmarks/first.tsv) include every round. To
 repeat it, run `./build.sh tests/bench.goose` and then
 `python3 tests/bench.py`.
 
+BLAKE2b and Argon2id came later and were measured on a slower and busier
+machine, so do not compare them with the table. BLAKE2b hashed 16 KiB at
+242 MB/s, against OpenSSL's 581. Argon2id with 64 MiB, three passes and one lane
+took 0.68 s, against 0.21 s for OpenSSL as Python's `cryptography` bundles it.
+More lanes do not make it faster here, because the library uses one thread. The
+[samples](docs/benchmarks/argon2id.tsv) include every round.
+
 Building the test program, which contains every primitive, takes about
-0.1 seconds and gives a 660 KB executable.
+0.1 seconds and gives a 370 KB executable.
 
 ## Tests
 

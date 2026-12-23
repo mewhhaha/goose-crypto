@@ -13,6 +13,8 @@ import crypto.aes_gcm;
 import crypto.x25519;
 import crypto.ed25519;
 import crypto.aes;
+import crypto.argon2;
+import crypto.blake2b;
 import crypto.sha1;
 import crypto.tls12;
 import crypto.crc32;
@@ -169,6 +171,31 @@ fn main() {
             show(true, crypto::ed25519_sign(a, b), out);
         } else if op == "ed-verify" {
             show(crypto::ed25519_verify(a, b, c), "", out);
+        } else if op == "blake2b" {
+            for _ in number(b) { e.push(0); }
+            var s = crypto::blake2b_state(e.len);
+            pieces(s, a);
+            crypto::finish(s, e);
+            s = crypto::blake2b_state(e.len);
+            crypto::update(s, a);
+            crypto::finish(s, d64[..e.len]);
+            assert(crypto::equal(d64[..e.len], e));
+            if e.len == 64 { assert(crypto::equal(crypto::blake2b(a), e)); }
+            show(true, e, out);
+        } else if op == "argon2id" {
+            // The costs and the output's size are 8 bytes each.
+            let cost = crypto::Argon2 {
+                memory: number(e[..8]), passes: number(e[8..16]), lanes: number(e[16..24]),
+            };
+            var key: u8[>..] = [];
+            key.resize(number(e[24..32]), 0);
+            let ok = crypto::argon2id(cost, a, b, c, d, key);
+            if c.len + d.len == 0 && ok {
+                var again: u8[>..] = [];
+                again.resize(key.len, 0);
+                assert(crypto::argon2id(cost, a, b, again) && crypto::equal(again, key));
+            }
+            show(ok, key, out);
         } else if op == "sha1" {
             var s = crypto::Sha1 {};
             pieces(s, a);

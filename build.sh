@@ -48,9 +48,11 @@ for source in "$@"; do
     name=${name%.goose}
     # Sparse stacks give each data stack plain addresses. The default pooled
     # memories test every load for its bank, which made X25519 almost 5 times
-    # slower.
+    # slower. A stack holds 64 MiB unless told otherwise, just too little for
+    # Argon2id's default cost.
     "$goosew_bin" "$source" --target wasm-direct --wasm-bundled-host --wasm-memory64 \
-        --wasm-sparse-stacks --wasm-max-pages 65536 "$opt" -o "build/$name.wasm"
+        --wasm-sparse-stacks --wasm-stack-reserve 256M --wasm-max-pages 65536 \
+        "$opt" -o "build/$name.wasm"
     # Name the CPU level, or the result only runs on CPUs like the builder's.
     "$wtime_bin" "build/$name.wasm" --backend x64 --target-cpu x86-64-v3 --guard-pages -o "build/$name.elf"
 done
