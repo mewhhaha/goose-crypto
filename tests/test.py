@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519, x25519
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM, ChaCha20Poly1305
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.poly1305 import Poly1305
+from nacl import bindings as sodium
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DRIVER = ROOT / "build/driver.elf"
@@ -34,6 +35,7 @@ VECTORS = {
     "pbkdf2_hmacsha256": "1bf37af2cefe40c829ee9ecebb3505bb6424be8824bc97aa3e1c2076e860d192",
     "pbkdf2_hmacsha512": "6a764a448b7a283478340d58f5dc20455524e8589a935fb0d66fb851e997b1c8",
     "x25519": "35c3f5231cf25cc640b524d403461deee9e49441d5d915a3a25b2c8ff5adbe7d",
+    "xchacha20_poly1305": "a79de072571b90eb40c3a63ce0c7f75dcb4b62323c8870228e1f61dcc61d63a9",
 }
 FAIL = None
 rng = random.Random(8032)
@@ -81,6 +83,16 @@ def openssl_verifies(key, message, signature):
         return True
     except InvalidSignature:
         return False
+
+
+class XChaCha20Poly1305:
+    """libsodium's version, with the interface of the classes above."""
+
+    def __init__(self, key):
+        self.key = key
+
+    def encrypt(self, nonce, data, aad):
+        return sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(data, aad, nonce, self.key)
 
 
 class Primitives(unittest.TestCase):
@@ -166,7 +178,7 @@ class Primitives(unittest.TestCase):
         self.assertGreater(len(cases), 300)
         for size in key_sizes:
             for n in [*range(130), 255, 256, 257, 5000]:
-                key, iv = rng.randbytes(size), rng.randbytes(12)
+                key, iv = rng.randbytes(size), rng.randbytes(12 if op != "xchacha" else 24)
                 aad, data = rng.randbytes(n * 7 % 50), rng.randbytes(n)
                 sealed = reference(key).encrypt(iv, data, aad)
                 cases.append((n, (f"{op}-seal", key, iv, aad, data), sealed))
@@ -180,6 +192,29 @@ class Primitives(unittest.TestCase):
 
     def test_chacha20_poly1305(self):
         self.aead("chacha", "chacha20_poly1305", ChaCha20Poly1305, [32], [12])
+
+    def test_xchacha20_poly1305(self):
+        self.aead("xchacha", "xchacha20_poly1305", XChaCha20Poly1305, [32], [24])
+
+    def test_secret(self):
+        key, context = rng.randbytes(32), b"api token"
+        secrets = [rng.randbytes(n) for n in (0, 1, 15, 16, 63, 64, 65, 5000)] + [b"same"] * 20
+        sealed = run([("secret-seal", key, context, secret) for secret in secrets])
+        self.assertEqual(len({s[1:25] for s in sealed}), len(sealed), "a nonce was repeated")
+        cases = []
+        for secret, s in zip(secrets, sealed):
+            self.assertEqual((s[0], len(s)), (1, len(secret) + 41))
+            self.assertEqual(sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(s[25:], context, s[1:25], key), secret)
+            cases.append(("open", ("secret-open", key, context, s), secret))
+            cases.append(("other key", ("secret-open", rng.randbytes(32), context, s), FAIL))
+            cases.append(("other context", ("secret-open", key, b"api tokem", s), FAIL))
+        for at in range(len(sealed[3])):
+            bad = bytearray(sealed[3])
+            bad[at] ^= 1 << rng.randrange(8)
+            cases.append((f"byte {at} changed", ("secret-open", key, context, bad), FAIL))
+            cases.append((f"cut to {at} bytes", ("secret-open", key, context, sealed[3][:at]), FAIL))
+        cases.append(("extended", ("secret-open", key, context, sealed[3] + b"\0"), FAIL))
+        self.check(cases)
 
     def test_aes_gcm(self):
         # An empty nonce is not a valid GCM nonce, and the library aborts on it.

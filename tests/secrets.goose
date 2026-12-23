@@ -6,6 +6,7 @@ import os;
 import crypto.hmac;
 import crypto.kdf;
 import crypto.chacha20_poly1305;
+import crypto.xchacha20_poly1305;
 import crypto.aes_gcm;
 import crypto.x25519;
 import crypto.ed25519;
@@ -31,6 +32,11 @@ fn main() {
         write_stdout(out);
     } else if input[0] == 'c' {
         crypto::chacha20_poly1305_seal(a, nonce, "aad", data, tag);
+        write_stdout(data);
+        write_stdout(tag);
+    } else if input[0] == 'n' {
+        let long: u8[24] = [7; 24];
+        crypto::xchacha20_poly1305_seal(a, long, "aad", data, tag);
         write_stdout(data);
         write_stdout(tag);
     } else if input[0] == 'g' {

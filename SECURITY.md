@@ -9,11 +9,11 @@ reviewed library wherever real secrets are involved.
 - **Results.** `tests/test.py` runs Project Wycheproof's vectors, at a pinned
   revision, for all primitives they cover, including forged tags and
   signatures, noncanonical values and small-order points. It compares random
-  inputs of many lengths with OpenSSL.
+  inputs of many lengths with OpenSSL, and XChaCha20-Poly1305 with libsodium.
 - **Timing.** `tests/timing.py` lists every instruction address and memory
   address the compiled program touches, using Valgrind. The lists must be
   identical for different secrets. It checks HMAC, PBKDF2, HKDF, sealing with
-  both AEADs, X25519, Ed25519 signing and `equal`.
+  all three AEADs, X25519, Ed25519 signing and `equal`.
 
 ## What they do not cover
 
@@ -30,8 +30,10 @@ reviewed library wherever real secrets are involved.
 - Secrets are **not erased** from memory after use.
 - The library creates no random numbers. Pass keys and seeds from the
   operating system, such as `os`'s `random_bytes`.
-- Reusing a nonce with the same key breaks both AEADs. Nothing here prevents
-  that.
+- Reusing a nonce with the same key breaks every AEAD here. Only
+  `seal_secret` picks the nonce itself. The others leave it to the caller.
+- `open_secret` cannot tell that a sealed secret was replaced by an older one
+  made with the same key and context.
 - `ed25519_verify` refuses public keys and R values of small order, which
   RFC 8032 allows and OpenSSL accepts.
 

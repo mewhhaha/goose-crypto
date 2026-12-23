@@ -7,6 +7,8 @@ import crypto.sha512;
 import crypto.hmac;
 import crypto.kdf;
 import crypto.chacha20_poly1305;
+import crypto.xchacha20_poly1305;
+import crypto.secret;
 import crypto.aes_gcm;
 import crypto.x25519;
 import crypto.ed25519;
@@ -124,6 +126,22 @@ fn main() {
         } else if op == "chacha-open" {
             let ok = crypto::chacha20_poly1305_open(a, b, c, d, e);
             show(ok, d, out);
+        } else if op == "xchacha-seal" {
+            crypto::xchacha20_poly1305_seal(a, b, c, d, tag);
+            d.append(tag);
+            show(true, d, out);
+        } else if op == "xchacha-open" {
+            let ok = crypto::xchacha20_poly1305_open(a, b, c, d, e);
+            show(ok, d, out);
+        } else if op == "secret-seal" {
+            assert(crypto::seal_secret(a, b, c, d));
+            show(true, d, out);
+        } else if op == "secret-open" {
+            // A failure must leave what was already in the output alone.
+            d.append("kept");
+            let ok = crypto::open_secret(a, b, c, d);
+            assert(d[..4] == "kept" && (ok || d.len == 4));
+            show(ok, d[4..], out);
         } else if op == "gcm-seal" {
             let k = crypto::aes_gcm_keyed(a);
             crypto::aes_gcm_seal(k, b, c, d, tag);
