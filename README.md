@@ -134,7 +134,7 @@ fn main() {
 ./build/hash.elf sha256 < README.md
 ```
 
-[build.sh](build.sh) downloads and verifies goosew v2026.6-18 and wtime-aot
+[build.sh](build.sh) downloads and verifies goosew v2026.6-20 and wtime-aot
 v0.18.39 on Linux x86-64, then produces a Wasm file and a standalone ELF. If
 you build another way, pass `--wasm-sparse-stacks` to goosew. Without it
 AES-GCM ran 2.5 times slower and X25519 almost 5 times.
@@ -174,11 +174,12 @@ and verifying are about 9 times slower than OpenSSL, and signing 24 times.
 | ecdsa-p256-verify | one operation | 529.81 µs | 60.08 µs | 56.00 µs |
 
 Each number is the fastest of five rounds on one thread of a shared
-2.3 GHz Intel Xeon, where other work slows some rounds. OpenSSL is 3.0.13 as
-Ubuntu builds it. The portable column hides the CPU's crypto and vector
-instructions from OpenSSL, which leaves its plain x86-64 code. The
-[samples](docs/benchmarks/first.tsv) include every round. To repeat it, run
-`./build.sh tests/bench.goose` and then `python3 tests/bench.py`.
+2.3 GHz Intel Xeon, where other work slows some rounds. goosew was v2026.6-18
+and OpenSSL is 3.0.13 as Ubuntu builds it. The portable column hides the
+CPU's crypto and vector instructions from OpenSSL, which leaves its plain
+x86-64 code. The [samples](docs/benchmarks/first.tsv) include every round. To
+repeat it, run `./build.sh tests/bench.goose` and then
+`python3 tests/bench.py`.
 
 Building the test program, which contains every primitive, takes about
 0.1 seconds and gives a 660 KB executable.
