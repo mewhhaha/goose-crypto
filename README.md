@@ -11,11 +11,13 @@ the tests cover and what a review should look at.
 
 | Import | Provides |
 |---|---|
+| `crypto.secret` | `seal_secret` and `open_secret`, for storing secrets |
 | `crypto.sha256` | SHA-256 |
 | `crypto.sha512` | SHA-384 and SHA-512 |
 | `crypto.hmac` | HMAC over any of the three hashes |
 | `crypto.kdf` | HKDF and PBKDF2 over any of the three hashes |
 | `crypto.chacha20_poly1305` | ChaCha20-Poly1305 |
+| `crypto.xchacha20_poly1305` | The same with a 24-byte nonce, safe to pick at random |
 | `crypto.aes_gcm` | AES-GCM with 128, 192 or 256-bit keys |
 | `crypto.x25519` | X25519 key exchange |
 | `crypto.ed25519` | Ed25519 signatures |
@@ -62,6 +64,30 @@ fn main() {
     assert(text == "secret");
 }
 ```
+
+To store a secret, use `crypto.secret`. It picks the nonce for you:
+
+```goose
+import std;
+import os;
+import crypto.secret;
+
+fn main() {
+    var key: u8[32] = [0; 32];      // keep it somewhere safer than the secret
+    assert(random_bytes(key));
+    var sealed: u8[>..] = [];
+    assert(crypto::seal_secret(key, "mail password", "hunter2", sealed));
+
+    var secret: u8[>..] = [];
+    assert(crypto::open_secret(key, "mail password", sealed, secret));
+    assert(secret == "hunter2");
+    assert(!crypto::open_secret(key, "bank password", sealed, secret));
+}
+```
+
+The second argument says what the secret is for, so that nobody can swap one
+sealed secret for another. The key must be random. To use a password, derive
+the key with `pbkdf2` and a stored random salt.
 
 [src/hash.goose](src/hash.goose) is a complete program that hashes stdin:
 

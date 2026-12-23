@@ -19,6 +19,7 @@ OPERATIONS = {
     "h": "HMAC-SHA-256 and HMAC-SHA-512",
     "k": "PBKDF2 and HKDF",
     "c": "ChaCha20-Poly1305 seal",
+    "n": "XChaCha20-Poly1305 seal",
     "g": "AES-GCM key setup and seal",
     "x": "X25519",
     "s": "Ed25519 sign",
