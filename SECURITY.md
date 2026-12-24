@@ -14,7 +14,7 @@ reviewed library wherever real secrets are involved.
   Argon2id also has to match RFC 9106's test vector.
 - **Timing.** `tests/timing.py` lists every instruction address and memory
   address the compiled program touches, using Valgrind. The lists must be
-  identical for different secrets. It checks BLAKE2b, HMAC, PBKDF2, HKDF,
+  identical for different secrets. It checks BLAKE2b, MD5, HMAC, PBKDF2, HKDF,
   sealing with all three AEADs, AES counter mode, the TLS 1.2 key derivation, X25519,
   Ed25519 signing, P-256 key exchange, ECDSA signing and `equal`.
 
@@ -55,6 +55,8 @@ reviewed library wherever real secrets are involved.
   allows. Do not use a signature as a unique identifier.
 - `aes_ctr32_xor` protects nothing against changes. Pair it with a MAC, as
   SRTP does, and never reuse a counter block with the same key.
+- MD5 is broken for every purpose. It is here because TURN derives its
+  long-term credentials with it.
 - SHA-1 is broken for signatures and fingerprints. It is here for HMAC-SHA1
   in SRTP and STUN.
 

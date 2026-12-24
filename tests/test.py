@@ -139,7 +139,7 @@ class Primitives(unittest.TestCase):
             (f"{name} of {n} bytes", (name, data), hashlib.new(name, data).digest())
             for n in [*range(260), 1000, 4096, 100001]
             for data in [rng.randbytes(n)]
-            for name in ("sha1", "sha256", "sha384", "sha512")
+            for name in ("md5", "sha1", "sha256", "sha384", "sha512")
         ])
 
     def test_hmac(self):

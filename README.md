@@ -26,6 +26,7 @@ the tests cover and what a review should look at.
 | `crypto.p256` | P-256 ECDH key exchange and ECDSA signatures |
 | `crypto.aes` | `aes_ctr32_xor`, AES counter mode without a tag |
 | `crypto.sha1` | SHA-1 and HMAC-SHA1, for SRTP and STUN only |
+| `crypto.md5` | MD5, for TURN's passwords only |
 | `crypto.tls12` | The TLS and DTLS 1.2 key derivation |
 | `crypto.crc32` | CRC-32, a checksum without security |
 | `crypto.support` | `equal`, a comparison that does not reveal where bytes differ |

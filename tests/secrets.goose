@@ -12,6 +12,7 @@ import crypto.x25519;
 import crypto.ed25519;
 import crypto.aes;
 import crypto.blake2b;
+import crypto.md5;
 import crypto.sha1;
 import crypto.sha256;
 import crypto.tls12;
@@ -31,6 +32,7 @@ fn main() {
     if input[0] == 'h' {
         write_stdout(crypto::hmac_sha1(a, b));
         write_stdout(crypto::blake2b(input));
+        write_stdout(crypto::md5(input));
         write_stdout(crypto::hmac_sha256(a, b));
         write_stdout(crypto::hmac_sha512(a, b));
     } else if input[0] == 'k' {
