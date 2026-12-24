@@ -19,6 +19,7 @@ import crypto.sha1;
 import crypto.tls12;
 import crypto.crc32;
 import crypto.p256;
+import crypto.md5;
 
 const HEX: const u8[:] = "0123456789abcdef";
 
@@ -196,6 +197,8 @@ fn main() {
                 assert(crypto::argon2id(cost, a, b, again) && crypto::equal(again, key));
             }
             show(ok, key, out);
+        } else if op == "md5" {
+            show(true, crypto::md5(a), out);
         } else if op == "sha1" {
             var s = crypto::Sha1 {};
             pieces(s, a);
