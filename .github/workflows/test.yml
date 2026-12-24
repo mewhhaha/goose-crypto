@@ -20,10 +20,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y valgrind
+      - run: sudo apt-get update && sudo apt-get install -y clang valgrind
       - run: python3 -m venv .venv && .venv/bin/python -m pip install -r tests/requirements.txt
-      - run: ./build.sh tests/driver.goose tests/secrets.goose tests/bench.goose
+      - run: ./build.sh tests/driver.goose tests/secrets.goose tests/erase.goose tests/bench.goose
+      - run: ./build.sh --clang tests/erase.goose
       - run: .venv/bin/python tests/test.py
+      - name: Check that no secret stays in memory
+        run: .venv/bin/python tests/erase.py
       - name: Check that secrets change no branch or address
         run: .venv/bin/python tests/timing.py
       - name: Check that the benchmark runs

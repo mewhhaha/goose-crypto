@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds Goose programs to build/<name>.wasm and a standalone build/<name>.elf.
+# With --clang first, builds them through C and Clang to build/<name>.clang.
 set -euo pipefail
 cd "$(dirname "$0")"
 if [[ $(uname -sm) != "Linux x86_64" ]]; then
@@ -7,6 +8,8 @@ if [[ $(uname -sm) != "Linux x86_64" ]]; then
     exit 1
 fi
 
+clang=
+if [[ ${1:-} == --clang ]]; then clang=1; shift; fi
 opt=${GOOSE_OPT:--O2}
 case "$opt" in -O0|-O2) ;; *) echo "GOOSE_OPT must be -O0 or -O2" >&2; exit 2 ;; esac
 mkdir -p build/tools
@@ -46,6 +49,11 @@ if [[ $# == 0 ]]; then set -- tests/driver.goose; fi
 for source in "$@"; do
     name=${source##*/}
     name=${name%.goose}
+    if [[ -n "$clang" ]]; then
+        "$goosew_bin" "$source" --target c "$opt" -o "build/$name.c"
+        "${CC:-clang}" "$opt" -march=x86-64-v3 -w "build/$name.c" -o "build/$name.clang" -lm
+        continue
+    fi
     # Sparse stacks give each data stack plain addresses. The default pooled
     # memories test every load for its bank, which made X25519 almost 5 times
     # slower. A stack holds 64 MiB unless told otherwise, just too little for

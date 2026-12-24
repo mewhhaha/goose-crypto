@@ -8,6 +8,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 import crypto.blake2b;
@@ -204,6 +205,17 @@ fn argon2id(cost: Argon2, password: const u8[:], salt: const u8[:], out: u8[:]) 
 // the salts, and context, which the result is then bound to.
 fn argon2id(cost: Argon2, password: const u8[:], salt: const u8[:], secret: const u8[:],
         context: const u8[:], out: u8[:]) -> bool {
+    let result = argon2id_core(cost, password, salt, secret, context, out);
+    wipe_stack();
+    return result;
+}
+recursive fn argon2id_core(cost: Argon2, password: const u8[:], salt: const u8[:], secret: const u8[:],
+        context: const u8[:], out: u8[:]) -> bool {
+    if wipe_count == 0 {
+        let again = argon2id_core(cost, password, salt, secret, context, out);
+        wipe_count += 1;
+        return again;
+    }
     let limit: i64 = 0xffffffff;
     let lanes = cost.lanes;
     if lanes < 1 || lanes > 0xffffff || cost.passes < 1 || cost.passes > limit { return false; }
@@ -254,6 +266,7 @@ fn argon2id(cost: Argon2, password: const u8[:], salt: const u8[:], secret: cons
     }
     for i in 128 { put_u64le(bytes, i * 8, last[i]); }
     argon2_hash(bytes, out);
+    wipe(memory[..]);
     return true;
 }
 

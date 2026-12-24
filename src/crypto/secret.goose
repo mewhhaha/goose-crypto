@@ -6,6 +6,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import os;
 import crypto.support;
 import crypto.chacha20;
@@ -22,6 +23,16 @@ const SEALED_EXTRA: i64 = 41;
 // moved to another place does not open there. False, with out unchanged, if
 // the operating system has no random bytes to give.
 fn seal_secret(key: const u8[:], context: const u8[:], secret: const u8[:], out: u8[>..]&) -> bool {
+    let result = seal_secret_core(key, context, secret, out);
+    wipe_small_stack();
+    return result;
+}
+recursive fn seal_secret_core(key: const u8[:], context: const u8[:], secret: const u8[:], out: u8[>..]&) -> bool {
+    if wipe_count == 0 {
+        let again = seal_secret_core(key, context, secret, out);
+        wipe_count += 1;
+        return again;
+    }
     assert(key.len == 32);
     var nonce: u8[24] = [0; 24];
     if !random_bytes(nonce) { return false; }
@@ -30,7 +41,7 @@ fn seal_secret(key: const u8[:], context: const u8[:], secret: const u8[:], out:
     out.append(nonce);
     out.append(secret);
     var tag: u8[16] = [0; 16];
-    xchacha20_poly1305_seal(key, nonce, context, out[start + 25..], tag);
+    xchacha20_poly1305_seal_core(key, nonce, context, out[start + 25..], tag);
     out.append(tag);
     return true;
 }
@@ -38,6 +49,16 @@ fn seal_secret(key: const u8[:], context: const u8[:], secret: const u8[:], out:
 // Appends the secret to out. False, with out unchanged, if sealed is not
 // intact or was made with another key or context.
 fn open_secret(key: const u8[:], context: const u8[:], sealed: const u8[:], out: u8[>..]&) -> bool {
+    let result = open_secret_core(key, context, sealed, out);
+    wipe_small_stack();
+    return result;
+}
+recursive fn open_secret_core(key: const u8[:], context: const u8[:], sealed: const u8[:], out: u8[>..]&) -> bool {
+    if wipe_count == 0 {
+        let again = open_secret_core(key, context, sealed, out);
+        wipe_count += 1;
+        return again;
+    }
     assert(key.len == 32);
     if sealed.len < SEALED_EXTRA || sealed[0] != SEALED_VERSION { return false; }
     let nonce = sealed[1..25];

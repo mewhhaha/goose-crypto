@@ -2,6 +2,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 import crypto.sha512;
@@ -324,6 +325,16 @@ fn ed25519_expand(seed: const u8[:]) -> u8[64] {
 
 // The public key for a seed of 32 secret random bytes.
 fn ed25519_public(seed: const u8[:]) -> u8[32] {
+    let result = ed25519_public_core(seed);
+    wipe_stack();
+    return result;
+}
+recursive fn ed25519_public_core(seed: const u8[:]) -> u8[32] {
+    if wipe_count == 0 {
+        let again = ed25519_public_core(seed);
+        wipe_count += 1;
+        return again;
+    }
     let h = ed25519_expand(seed);
     let a = point_mul_base(h[..32]);
     return point_write(a);
@@ -333,6 +344,16 @@ fn ed25519_public(seed: const u8[:]) -> u8[32] {
 // key is derived again from the seed, because signing with a mismatched one
 // would reveal the secret.
 fn ed25519_sign(seed: const u8[:], message: const u8[:]) -> u8[64] {
+    let result = ed25519_sign_core(seed, message);
+    wipe_stack();
+    return result;
+}
+recursive fn ed25519_sign_core(seed: const u8[:], message: const u8[:]) -> u8[64] {
+    if wipe_count == 0 {
+        let again = ed25519_sign_core(seed, message);
+        wipe_count += 1;
+        return again;
+    }
     let h = ed25519_expand(seed);
     let a = point_mul_base(h[..32]);
     let public = point_write(a);

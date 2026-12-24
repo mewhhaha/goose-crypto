@@ -7,7 +7,7 @@ Pen and Squid, and in time their use of OpenSSL.
 
 **This is a first version that nobody has independently reviewed. Do not
 protect real secrets with it yet.** See [SECURITY.md](SECURITY.md) for what
-the tests cover and what a review should look at.
+the tests cover, and [docs/review.md](docs/review.md) if you can review it.
 
 | Import | Provides |
 |---|---|
@@ -29,6 +29,7 @@ the tests cover and what a review should look at.
 | `crypto.md5` | MD5, for TURN's passwords only |
 | `crypto.tls12` | The TLS and DTLS 1.2 key derivation |
 | `crypto.crc32` | CRC-32, a checksum without security |
+| `crypto.wipe` | `wipe`, `wipe_state` and `wipe_stack`, for erasing secrets |
 | `crypto.support` | `equal`, a comparison that does not reveal where bytes differ |
 
 P-384, RSA, X.509 and the TLS protocol are not included. For those in Goose,
@@ -151,6 +152,33 @@ fn main() {
 }
 ```
 
+The library erases its own copies of a key before a function returns. Erase
+yours with `crypto.wipe`:
+
+```goose
+import std;
+import os;
+import crypto.wipe;
+import crypto.aes_gcm;
+
+fn main() {
+    var key: u8[32] = [0; 32];
+    assert(random_bytes(key));
+    var k = crypto::AesGcm {};
+    crypto::aes_gcm_set_key(k, key);    // leaves no copy on your stack
+    crypto::wipe(key);
+
+    let nonce: u8[12] = [0; 12];
+    var text: u8[>..] = [];
+    text.append("secret");
+    var tag: u8[16] = [0; 16];
+    crypto::aes_gcm_seal(k, nonce, "", text, tag);
+    crypto::wipe_state(k);
+}
+```
+
+[SECURITY.md](SECURITY.md#erasing-secrets) says what erasing cannot reach.
+
 [src/hash.goose](src/hash.goose) is a complete program that hashes stdin:
 
 ```sh
@@ -167,50 +195,51 @@ AES-GCM ran 2.5 times slower and X25519 almost 5 times.
 
 **OpenSSL is faster at everything here.**
 Against its portable code, bulk SHA-2 and AES-GCM run at half to two thirds
-of the speed, and ChaCha20-Poly1305 and SHA-1 at about a quarter. Against its
-default code, which uses the CPU's SHA and AES instructions, SHA-256 is 8
-times slower and AES-GCM about 200 times. Goose cannot reach those instructions through
-Wasm. A constant-time AES in software also costs far more than one with
+of the speed, and ChaCha20-Poly1305 and SHA-1 at a fifth to a third. Against
+its default code, which uses the CPU's SHA and AES instructions, SHA-256 is 8
+times slower and AES-GCM about 200 times. Goose cannot reach those instructions
+through Wasm. A constant-time AES in software also costs far more than one with
 lookup tables, which can leak the key through the cache. P-256 key exchange
-and verifying are about 9 times slower than OpenSSL, and signing 24 times.
+and verifying are 8 to 9 times slower than OpenSSL, and signing 22 times.
+
+Erasing secrets adds about 2 µs to each operation with a key, and about 6 µs
+for P-256, Ed25519 and Argon2id. That matters only for short messages, where
+it more than doubles the time.
 
 | Primitive | Input | goose-crypto | OpenSSL | OpenSSL, portable code |
 |---|---|---:|---:|---:|
-| sha256 | 64 B | 0.72 µs | 0.13 µs | 0.37 µs |
-| sha512 | 64 B | 0.56 µs | 0.26 µs | 0.28 µs |
-| hmac-sha256 | 64 B | 1.79 µs | 0.21 µs | 0.56 µs |
-| hmac-sha1 | 64 B | 2.13 µs | 0.21 µs | 0.33 µs |
-| chacha20-poly1305 | 64 B | 0.95 µs | 0.09 µs | 0.12 µs |
-| aes-128-gcm | 64 B | 1.35 µs | 0.02 µs | 0.45 µs |
-| aes-256-gcm | 64 B | 1.62 µs | 0.02 µs | 0.58 µs |
-| sha256 | 16 KiB | 227 MB/s | 1,860 MB/s | 435 MB/s |
-| sha512 | 16 KiB | 367 MB/s | 808 MB/s | 694 MB/s |
-| hmac-sha256 | 16 KiB | 224 MB/s | 1,847 MB/s | 431 MB/s |
-| hmac-sha1 | 16 KiB | 203 MB/s | 2,041 MB/s | 886 MB/s |
-| chacha20-poly1305 | 16 KiB | 168 MB/s | 4,051 MB/s | 630 MB/s |
-| aes-128-gcm | 16 KiB | 90 MB/s | 18,010 MB/s | 145 MB/s |
-| aes-256-gcm | 16 KiB | 75 MB/s | 15,304 MB/s | 110 MB/s |
-| x25519 | one operation | 83.65 µs | 28.00 µs | 30.42 µs |
-| ed25519-sign | one operation | 195.82 µs | 32.27 µs | 32.22 µs |
-| ed25519-verify | one operation | 156.74 µs | 88.04 µs | 88.09 µs |
-| p256-shared | one operation | 418.94 µs | 46.47 µs | 41.74 µs |
-| ecdsa-p256-sign | one operation | 460.60 µs | 18.89 µs | 20.22 µs |
-| ecdsa-p256-verify | one operation | 529.81 µs | 60.08 µs | 56.00 µs |
+| sha256 | 64 B | 0.66 µs | 0.15 µs | 0.40 µs |
+| sha512 | 64 B | 0.42 µs | 0.27 µs | 0.34 µs |
+| blake2b | 64 B | 0.44 µs | 0.24 µs | 0.24 µs |
+| hmac-sha256 | 64 B | 3.58 µs | 0.24 µs | 0.60 µs |
+| hmac-sha1 | 64 B | 4.15 µs | 0.22 µs | 0.37 µs |
+| chacha20-poly1305 | 64 B | 2.80 µs | 0.10 µs | 0.12 µs |
+| aes-128-gcm | 64 B | 3.54 µs | 0.02 µs | 0.52 µs |
+| aes-256-gcm | 64 B | 3.79 µs | 0.02 µs | 0.66 µs |
+| sha256 | 16 KiB | 194 MB/s | 1,585 MB/s | 369 MB/s |
+| sha512 | 16 KiB | 313 MB/s | 730 MB/s | 599 MB/s |
+| blake2b | 16 KiB | 345 MB/s | 852 MB/s | 928 MB/s |
+| hmac-sha256 | 16 KiB | 186 MB/s | 1,710 MB/s | 400 MB/s |
+| hmac-sha1 | 16 KiB | 163 MB/s | 1,789 MB/s | 783 MB/s |
+| chacha20-poly1305 | 16 KiB | 159 MB/s | 3,393 MB/s | 533 MB/s |
+| aes-128-gcm | 16 KiB | 78 MB/s | 15,306 MB/s | 132 MB/s |
+| aes-256-gcm | 16 KiB | 63 MB/s | 13,555 MB/s | 93 MB/s |
+| x25519 | one operation | 99.44 µs | 28.91 µs | 35.36 µs |
+| ed25519-sign | one operation | 193.16 µs | 36.72 µs | 35.28 µs |
+| ed25519-verify | one operation | 141.73 µs | 101.78 µs | 95.78 µs |
+| p256-shared | one operation | 464.83 µs | 49.68 µs | 46.75 µs |
+| ecdsa-p256-sign | one operation | 489.31 µs | 22.64 µs | 23.57 µs |
+| ecdsa-p256-verify | one operation | 501.73 µs | 61.53 µs | 66.74 µs |
+| argon2id | 64 MiB, one lane | 390 ms | 157 ms | not measured |
 
-Each number is the fastest of five rounds on one thread of a shared
-2.3 GHz Intel Xeon, where other work slows some rounds. goosew was v2026.6-18
-and OpenSSL is 3.0.13 as Ubuntu builds it. The portable column hides the
-CPU's crypto and vector instructions from OpenSSL, which leaves its plain
-x86-64 code. The [samples](docs/benchmarks/first.tsv) include every round. To
-repeat it, run `./build.sh tests/bench.goose` and then
-`python3 tests/bench.py`.
-
-BLAKE2b and Argon2id came later and were measured on a slower and busier
-machine, so do not compare them with the table. BLAKE2b hashed 16 KiB at
-242 MB/s, against OpenSSL's 581. Argon2id with 64 MiB, three passes and one lane
-took 0.68 s, against 0.21 s for OpenSSL as Python's `cryptography` bundles it.
-More lanes do not make it faster here, because the library uses one thread. The
-[samples](docs/benchmarks/argon2id.tsv) include every round.
+Each number is the fastest of five rounds on one thread of a shared cloud
+machine, where other work slows some rounds. goosew was v2026.6-20 and OpenSSL
+is 3.0.13 as Ubuntu builds it, except for Argon2id, where it is the newer one
+in Python's `cryptography`. The portable column hides the CPU's crypto and
+vector instructions from OpenSSL, which leaves its plain x86-64 code. More
+lanes do not make Argon2id faster here, because the library uses one thread.
+The [samples](docs/benchmarks/erasing.tsv) include every round. To repeat it,
+run `./build.sh tests/bench.goose` and then `python3 tests/bench.py`.
 
 Building the test program, which contains every primitive, takes about
 0.1 seconds and gives a 370 KB executable.
@@ -219,13 +248,16 @@ Building the test program, which contains every primitive, takes about
 
 ```sh
 python3 -m pip install -r tests/requirements.txt
-./build.sh tests/driver.goose tests/secrets.goose
+./build.sh tests/driver.goose tests/secrets.goose tests/erase.goose
+./build.sh --clang tests/erase.goose
 python3 tests/test.py       # Wycheproof vectors and comparison with OpenSSL
+python3 tests/erase.py      # needs Clang for the second build
 python3 tests/timing.py     # needs Valgrind
 ```
 
 `timing.py` compares every instruction and memory address the program touches
-under different secrets. They must be identical.
+under different secrets. They must be identical. `erase.py` compares the whole
+memory and all registers after an operation. Nothing may depend on the secret.
 
 ## License
 

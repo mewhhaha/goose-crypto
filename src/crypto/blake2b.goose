@@ -3,6 +3,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 
@@ -21,6 +22,12 @@ struct Blake2b {
     used: i64 = 0,      // bytes waiting in tail, up to a full block
     size: u64 = 0,      // bytes compressed so far
     digest: i64 = 64,
+}
+
+// Erases s. It has to be made again before its next use.
+fn wipe_state(s: Blake2b&) {
+    wipe(s.h);
+    wipe(s.tail);
 }
 
 // A state for digests of size bytes. A shorter digest is a different hash,
@@ -230,9 +237,7 @@ fn finish(s: Blake2b&, out: u8[:]) {
 }
 
 fn blake2b(data: const u8[:]) -> u8[64] {
-    var s = Blake2b {};
     var out: u8[64] = [0; 64];
-    update(s, data);
-    finish(s, out);
+    hash_core(Blake2b {}, data, out);
     return out;
 }

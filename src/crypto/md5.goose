@@ -4,6 +4,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 
@@ -57,6 +58,16 @@ fn md5_block(state: u32[4]&, data: const u8[:]) {
 }
 
 fn md5(data: const u8[:]) -> u8[16] {
+    let result = md5_core(data);
+    wipe_small_stack();
+    return result;
+}
+recursive fn md5_core(data: const u8[:]) -> u8[16] {
+    if wipe_count == 0 {
+        let again = md5_core(data);
+        wipe_count += 1;
+        return again;
+    }
     var state: u32[4] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
     let whole = data.len / 64 * 64;
     var at: i64 = 0;

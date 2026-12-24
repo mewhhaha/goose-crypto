@@ -8,6 +8,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import crypto.support;
 import crypto.sha256;
 import crypto.hmac;
@@ -337,6 +338,16 @@ fn p256_secret_ok(secret: const u8[:]) -> bool {
 // random bytes. False if the bytes are 0 or not below the group order,
 // about once in 2^32 draws. Then draw again.
 fn p256_public(secret: const u8[:], out: u8[:]) -> bool {
+    let result = p256_public_core(secret, out);
+    wipe_stack();
+    return result;
+}
+recursive fn p256_public_core(secret: const u8[:], out: u8[:]) -> bool {
+    if wipe_count == 0 {
+        let again = p256_public_core(secret, out);
+        wipe_count += 1;
+        return again;
+    }
     assert(secret.len == 32 && out.len == 65);
     if !p256_secret_ok(secret) { return false; }
     let base = p256_base();
@@ -355,6 +366,16 @@ fn p256_public(secret: const u8[:], out: u8[:]) -> bool {
 // Writes the shared x coordinate, which is what TLS uses. False for an
 // unusable private key or a peer key that is not a point on the curve.
 fn p256_shared(secret: const u8[:], peer: const u8[:], out: u8[:]) -> bool {
+    let result = p256_shared_core(secret, peer, out);
+    wipe_stack();
+    return result;
+}
+recursive fn p256_shared_core(secret: const u8[:], peer: const u8[:], out: u8[:]) -> bool {
+    if wipe_count == 0 {
+        let again = p256_shared_core(secret, peer, out);
+        wipe_count += 1;
+        return again;
+    }
     assert(secret.len == 32 && out.len == 32);
     var q = p256_infinity();
     if !p256_secret_ok(secret) || !p256_read(peer, q) { return false; }
@@ -366,6 +387,16 @@ fn p256_shared(secret: const u8[:], peer: const u8[:], out: u8[:]) -> bool {
 // Signs a digest of at least 32 bytes, of which ECDSA uses the first 32.
 // Writes r and s, 32 bytes each. False for an unusable private key.
 fn ecdsa_p256_sign(secret: const u8[:], digest: const u8[:], out: u8[:]) -> bool {
+    let result = ecdsa_p256_sign_core(secret, digest, out);
+    wipe_stack();
+    return result;
+}
+recursive fn ecdsa_p256_sign_core(secret: const u8[:], digest: const u8[:], out: u8[:]) -> bool {
+    if wipe_count == 0 {
+        let again = ecdsa_p256_sign_core(secret, digest, out);
+        wipe_count += 1;
+        return again;
+    }
     assert(secret.len == 32 && digest.len >= 32 && out.len == 64);
     if !p256_secret_ok(secret) { return false; }
     let z = mont_read(digest[..32], P256_ORDER);
@@ -377,16 +408,16 @@ fn ecdsa_p256_sign(secret: const u8[:], digest: const u8[:], out: u8[:]) -> bool
     var key: u8[32] = [0; 32];
     var v: u8[32] = [1; 32];
     for round in 2 {
-        var m = hmac_keyed(Sha256 {}, key);
+        var m = hmac_keyed_core(Sha256 {}, key);
         update(m, v);
         update(m, [round as! u8]);
         update(m, secret);
         update(m, reduced);
-        finish(m, key);
-        v = hmac_sha256(key, v);
+        finish_core(m, key);
+        hmac_core(Sha256 {}, key, v, v);
     }
     loop {
-        v = hmac_sha256(key, v);
+        hmac_core(Sha256 {}, key, v, v);
         // Rejecting a nonce says nothing about the one that is used.
         if p256_secret_ok(v) {
             let p = p256_mul(base, v);
@@ -403,11 +434,11 @@ fn ecdsa_p256_sign(secret: const u8[:], digest: const u8[:], out: u8[:]) -> bool
                 return true;
             }
         }
-        var m = hmac_keyed(Sha256 {}, key);
+        var m = hmac_keyed_core(Sha256 {}, key);
         update(m, v);
         update(m, [0]);
-        finish(m, key);
-        v = hmac_sha256(key, v);
+        finish_core(m, key);
+        hmac_core(Sha256 {}, key, v, v);
     }
 }
 

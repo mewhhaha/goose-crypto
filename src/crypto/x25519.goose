@@ -2,12 +2,23 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import crypto.support;
 import crypto.field25519;
 
 // Writes the shared point to out. False means the result is all zeros, which
 // happens for a peer key of small order. Treat that as a failed exchange.
 fn x25519(secret: const u8[:], peer: const u8[:], out: u8[:]) -> bool {
+    let result = x25519_core(secret, peer, out);
+    wipe_small_stack();
+    return result;
+}
+recursive fn x25519_core(secret: const u8[:], peer: const u8[:], out: u8[:]) -> bool {
+    if wipe_count == 0 {
+        let again = x25519_core(secret, peer, out);
+        wipe_count += 1;
+        return again;
+    }
     assert(secret.len == 32 && out.len == 32);
     var k: u8[32] = [0; 32];
     copy_bytes(k, secret);
@@ -62,9 +73,19 @@ fn x25519(secret: const u8[:], peer: const u8[:], out: u8[:]) -> bool {
 
 // The public key for 32 secret random bytes.
 fn x25519_public(secret: const u8[:]) -> u8[32] {
+    let result = x25519_public_core(secret);
+    wipe_small_stack();
+    return result;
+}
+recursive fn x25519_public_core(secret: const u8[:]) -> u8[32] {
+    if wipe_count == 0 {
+        let again = x25519_public_core(secret);
+        wipe_count += 1;
+        return again;
+    }
     var base: u8[32] = [0; 32];
     base[0] = 9;
     var out: u8[32] = [0; 32];
-    x25519(secret, base, out);
+    x25519_core(secret, base, out);
     return out;
 }
