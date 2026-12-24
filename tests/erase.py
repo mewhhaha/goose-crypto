@@ -172,7 +172,9 @@ def leftovers(program, op, seed):
     rng = random.Random(f"{op}{seed}")
     # A first byte of 1 or 2 makes the secret a valid P-256 key.
     secrets = [bytes([n]) + rng.randbytes(127) for n in (1, 2)]
-    first, second = ([run(program, op, secret) for _ in range(3)] for secret in secrets)
+    # The runs alternate, because the C library leaves a clock value on the
+    # stack. Its slower bytes would otherwise often change once, in between.
+    first, second = zip(*([run(program, op, secret) for secret in secrets] for _ in range(3)))
     empty, places = bytes(PAGE), set()
     for at in set().union(*first, *second):
         a, b = ([state.get(at, empty) for state in states] for states in (first, second))
@@ -183,8 +185,8 @@ def leftovers(program, op, seed):
 
 
 def check(program, op):
-    # A clock or a process id sometimes looks like a leftover. A real one is
-    # there with other secrets too.
+    # Other changing values can still look like a leftover by chance. A real
+    # one is there with other secrets too.
     places = leftovers(program, op, 0)
     for seed in range(1, 4):
         if places:
