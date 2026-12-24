@@ -35,7 +35,7 @@ reviewed library wherever real secrets are involved.
 
 ## What a caller must know
 
-- Operations with a key erase every copy they made before they return. What
+- Operations with a key erase their working memory before they return. What
   that leaves to you is under [Erasing secrets](#erasing-secrets).
 - The library creates no keys. Pass keys and seeds from the operating system,
   such as `os`'s `random_bytes`. Only `seal_secret` draws random bytes
@@ -66,9 +66,12 @@ reviewed library wherever real secrets are involved.
 
 ## Erasing secrets
 
-A function that takes a key, password or private key erases its working memory
-before it returns: arrays, structs, Argon2id's memory, and what the compiler
-saved on the stack or left in registers. You erase what is yours:
+The functions meant for callers that take a key, password or private key erase
+their working memory before they return: arrays, structs, Argon2id's memory, and
+what the compiler saved on the stack or left in registers. The building blocks
+do not, because the functions that use them do. If you call one yourself, such as
+`chacha20_xor`, `poly1305`, `aes_block` or anything named `..._core`, call
+`wipe_stack` afterwards. You erase what is yours:
 
 - **Your own keys and results**, with `wipe` from `crypto.wipe`.
 - **Key states** (`Aes`, `AesGcm`, `Hmac`), with `wipe_state`. `finish` erases an
