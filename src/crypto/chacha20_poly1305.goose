@@ -3,6 +3,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import crypto.support;
 import crypto.chacha20;
 import crypto.poly1305;
@@ -25,6 +26,14 @@ fn chacha20_poly1305_tag(key: const u8[:], nonce: const u8[:], aad: const u8[:],
 
 // Encrypts data in place and writes the tag.
 fn chacha20_poly1305_seal(key: const u8[:], nonce: const u8[:], aad: const u8[:], data: u8[:], tag: u8[:]) {
+    chacha20_poly1305_seal_core(key, nonce, aad, data, tag);
+    wipe_small_stack();
+}
+recursive fn chacha20_poly1305_seal_core(key: const u8[:], nonce: const u8[:], aad: const u8[:], data: u8[:], tag: u8[:]) {
+    if wipe_count == 0 {
+        chacha20_poly1305_seal_core(key, nonce, aad, data, tag);
+        wipe_count += 1;
+    }
     chacha20_xor(key, nonce, 1, data);
     chacha20_poly1305_tag(key, nonce, aad, data, tag);
 }
@@ -32,6 +41,16 @@ fn chacha20_poly1305_seal(key: const u8[:], nonce: const u8[:], aad: const u8[:]
 // Checks the tag, then decrypts data in place. On false data is untouched
 // and must not be used.
 fn chacha20_poly1305_open(key: const u8[:], nonce: const u8[:], aad: const u8[:], data: u8[:], tag: const u8[:]) -> bool {
+    let result = chacha20_poly1305_open_core(key, nonce, aad, data, tag);
+    wipe_small_stack();
+    return result;
+}
+recursive fn chacha20_poly1305_open_core(key: const u8[:], nonce: const u8[:], aad: const u8[:], data: u8[:], tag: const u8[:]) -> bool {
+    if wipe_count == 0 {
+        let again = chacha20_poly1305_open_core(key, nonce, aad, data, tag);
+        wipe_count += 1;
+        return again;
+    }
     var want: u8[16] = [0; 16];
     chacha20_poly1305_tag(key, nonce, aad, data, want);
     if !equal(want, tag) { return false; }

@@ -3,6 +3,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 
@@ -25,6 +26,12 @@ struct Sha256 {
     tail: u8[64] = [0; 64],
     used: i64 = 0,      // bytes waiting in tail, always under 64
     size: u64 = 0,      // bytes hashed so far
+}
+
+// Erases s. It has to be made again before its next use.
+fn wipe_state(s: Sha256&) {
+    wipe(s.h);
+    wipe(s.tail);
 }
 
 fn digest_size(s: const Sha256&) -> i64 { 32 }
@@ -174,9 +181,7 @@ fn finish(s: Sha256&, out: u8[:]) {
 }
 
 fn sha256(data: const u8[:]) -> u8[32] {
-    var s = Sha256 {};
     var out: u8[32] = [0; 32];
-    update(s, data);
-    finish(s, out);
+    hash_core(Sha256 {}, data, out);
     return out;
 }

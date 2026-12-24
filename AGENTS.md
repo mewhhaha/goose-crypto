@@ -16,6 +16,10 @@ OpenSSL, may only appear as a test reference.
 - Abort on lengths that are a mistake in the caller's code. Return false for
   anything an attacker can cause.
 - Check a tag before touching the data it covers.
+- A public function that takes a secret does its work in a `..._core` function
+  and then calls `wipe_small_stack` or `wipe_stack`. Core functions call only
+  other core functions, so that one call erases once. See `wipe.goose`.
+  Growable arrays with secrets need a `wipe` of their own.
 - State the bounds that field arithmetic relies on next to the function.
 
 ## Before a change lands
@@ -23,18 +27,20 @@ OpenSSL, may only appear as a test reference.
 Run all of this at both `GOOSE_OPT=-O0` and `-O2`:
 
 ```sh
-./build.sh tests/driver.goose tests/secrets.goose
+./build.sh tests/driver.goose tests/secrets.goose tests/erase.goose
+./build.sh --clang tests/erase.goose
 python3 tests/test.py
+python3 tests/erase.py
 python3 tests/timing.py
 ```
 
 A new primitive needs published vectors, random comparisons with OpenSSL and
-an entry in `tests/secrets.goose`. After a tool upgrade, run `timing.py`
-again even if no source changed, since a compiler can turn a mask into a
-branch. Measure speed changes with `tests/bench.py` and update the README.
+entries in `tests/secrets.goose` and `tests/erase.goose`. After a tool upgrade,
+run `timing.py` and `erase.py` again even if no source changed, since a compiler
+can turn a mask into a branch or drop a write. Measure speed changes with `tests/bench.py` and update the README.
 
 ## Limits
 
 Do not switch another project to this library before the independent review
-that [SECURITY.md](SECURITY.md) asks for. Never commit keys, other than fixed
+that [docs/review.md](docs/review.md) prepares. Never commit keys, other than fixed
 test values.

@@ -3,6 +3,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 
@@ -14,6 +15,9 @@ struct Aes {
     keys: u64[120] = [0; 120],      // eight bit planes for each round key
     rounds: i64 = 0,
 }
+
+// Erases the key.
+fn wipe_state(a: Aes&) { wipe(a.keys); }
 
 inline fn aes_swap(x: u64, y: u64, low: u64, shift: i64) -> u64, u64 {
     return (x & low) | ((y & low) << shift), ((x >> shift) & low) | (y & ~low);
@@ -236,8 +240,23 @@ fn aes_sub_word(x: u32) -> u32 {
 
 // The key is 16, 24 or 32 bytes. Any other length aborts.
 fn aes_keyed(key: const u8[:]) -> Aes {
-    assert(key.len == 16 || key.len == 24 || key.len == 32);
     var a = Aes {};
+    aes_set_key(a, key);
+    return a;
+}
+
+// Sets a up for a key of 16, 24 or 32 bytes. Unlike aes_keyed, it leaves no
+// copy of the round keys on the caller's stack. Erase a with wipe_state.
+fn aes_set_key(a: Aes&, key: const u8[:]) {
+    aes_set_key_core(a, key);
+    wipe_small_stack();
+}
+recursive fn aes_set_key_core(a: Aes&, key: const u8[:]) {
+    if wipe_count == 0 {
+        aes_set_key_core(a, key);
+        wipe_count += 1;
+    }
+    assert(key.len == 16 || key.len == 24 || key.len == 32);
     let nk = key.len / 4;
     a.rounds = nk + 6;
     var w: u32[60] = [0; 60];
@@ -260,7 +279,6 @@ fn aes_keyed(key: const u8[:]) -> Aes {
         aes_transpose(q);
         for i in 8 { a.keys[r * 8 + i] = q[i]; }
     }
-    return a;
 }
 
 // Encrypts four blocks held as little-endian words.
@@ -291,6 +309,14 @@ fn aes_encrypt4(a: const Aes&, w: u32[16]&) {
 // Its last four bytes count up, big-endian, and wrap without touching the
 // rest, as GCM requires.
 fn aes_ctr32_xor(a: const Aes&, first: const u8[:], data: u8[:]) {
+    aes_ctr32_xor_core(a, first, data);
+    wipe_small_stack();
+}
+recursive fn aes_ctr32_xor_core(a: const Aes&, first: const u8[:], data: u8[:]) {
+    if wipe_count == 0 {
+        aes_ctr32_xor_core(a, first, data);
+        wipe_count += 1;
+    }
     assert(first.len == 16);
     let c0 = binary::u32le(first, 0);
     let c1 = binary::u32le(first, 4);
@@ -319,6 +345,6 @@ fn aes_ctr32_xor(a: const Aes&, first: const u8[:], data: u8[:]) {
 // One block, for GCM's hash key and tag mask.
 fn aes_block(a: const Aes&, block_in: const u8[:]) -> u8[16] {
     var out: u8[16] = [0; 16];
-    aes_ctr32_xor(a, block_in, out);
+    aes_ctr32_xor_core(a, block_in, out);
     return out;
 }

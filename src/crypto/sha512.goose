@@ -3,6 +3,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 
@@ -38,6 +39,12 @@ struct Sha512 {
     used: i64 = 0,      // bytes waiting in tail, always under 128
     size: u64 = 0,      // bytes hashed so far
     digest: i64 = 64,   // 48 for SHA-384
+}
+
+// Erases s. It has to be made again before its next use.
+fn wipe_state(s: Sha512&) {
+    wipe(s.h);
+    wipe(s.tail);
 }
 
 fn sha384_state() -> Sha512 {
@@ -198,17 +205,13 @@ fn finish(s: Sha512&, out: u8[:]) {
 }
 
 fn sha512(data: const u8[:]) -> u8[64] {
-    var s = Sha512 {};
     var out: u8[64] = [0; 64];
-    update(s, data);
-    finish(s, out);
+    hash_core(Sha512 {}, data, out);
     return out;
 }
 
 fn sha384(data: const u8[:]) -> u8[48] {
-    var s = sha384_state();
     var out: u8[48] = [0; 48];
-    update(s, data);
-    finish(s, out);
+    hash_core(sha384_state(), data, out);
     return out;
 }

@@ -4,6 +4,7 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 import crypto.hmac;
@@ -13,6 +14,12 @@ struct Sha1 {
     tail: u8[64] = [0; 64],
     used: i64 = 0,      // bytes waiting in tail, always under 64
     size: u64 = 0,      // bytes hashed so far
+}
+
+// Erases s. It has to be made again before its next use.
+fn wipe_state(s: Sha1&) {
+    wipe(s.h);
+    wipe(s.tail);
 }
 
 fn digest_size(s: const Sha1&) -> i64 { 20 }
@@ -87,17 +94,13 @@ fn finish(s: Sha1&, out: u8[:]) {
 }
 
 fn sha1(data: const u8[:]) -> u8[20] {
-    var s = Sha1 {};
     var out: u8[20] = [0; 20];
-    update(s, data);
-    finish(s, out);
+    hash_core(Sha1 {}, data, out);
     return out;
 }
 
 fn hmac_sha1(key: const u8[:], data: const u8[:]) -> u8[20] {
     var out: u8[20] = [0; 20];
-    var m = hmac_keyed(Sha1 {}, key);
-    update(m, data);
-    finish(m, out);
+    hmac(Sha1 {}, key, data, out);
     return out;
 }

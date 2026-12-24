@@ -3,21 +3,44 @@
 namespace crypto;
 
 import std;
+import crypto.wipe;
 import binary;
 import crypto.support;
 import crypto.aes;
 
 struct AesGcm {
-    aes: Aes,
-    h0: u64,        // the hash key: h1 holds its first eight bytes
-    h1: u64,
+    aes: Aes = Aes {},
+    h: u64[2] = [0; 2],     // the hash key: h[1] holds its first eight bytes
+}
+
+// Erases the key.
+fn wipe_state(k: AesGcm&) {
+    wipe_state(k.aes);
+    wipe(k.h);
 }
 
 fn aes_gcm_keyed(key: const u8[:]) -> AesGcm {
-    let aes = aes_keyed(key);
+    var k = AesGcm {};
+    aes_gcm_set_key(k, key);
+    return k;
+}
+
+// Sets k up for a key. Unlike aes_gcm_keyed, it leaves no copy of the round
+// keys on the caller's stack. Erase k with wipe_state.
+fn aes_gcm_set_key(k: AesGcm&, key: const u8[:]) {
+    aes_gcm_set_key_core(k, key);
+    wipe_small_stack();
+}
+recursive fn aes_gcm_set_key_core(k: AesGcm&, key: const u8[:]) {
+    if wipe_count == 0 {
+        aes_gcm_set_key_core(k, key);
+        wipe_count += 1;
+    }
+    aes_set_key_core(k.aes, key);
     let zeros: u8[16] = [0; 16];
-    let h = aes_block(aes, zeros);
-    return AesGcm { aes: aes, h0: binary::u64be(h, 8), h1: binary::u64be(h, 0) };
+    let h = aes_block(k.aes, zeros);
+    k.h[0] = binary::u64be(h, 8);
+    k.h[1] = binary::u64be(h, 0);
 }
 
 inline fn reverse_bits(x: u64) -> u64 {
@@ -49,8 +72,8 @@ struct Ghash { y0: u64 = 0, y1: u64 = 0 }
 fn ghash_block(k: const AesGcm&, g: Ghash&, hi: u64, lo: u64) {
     let y1 = g.y1 ^ hi;
     let y0 = g.y0 ^ lo;
-    let h0 = k.h0;
-    let h1 = k.h1;
+    let h0 = k.h[0];
+    let h1 = k.h[1];
     let y0r = reverse_bits(y0);
     let y1r = reverse_bits(y1);
     let h0r = reverse_bits(h0);
@@ -122,13 +145,21 @@ fn aes_gcm_xor(k: const AesGcm&, start: const u8[:], data: u8[:]) {
     var c: u8[16] = [0; 16];
     copy_bytes(c, start);
     put_u32be(c, 12, binary::u32be(c, 12) + 1);
-    aes_ctr32_xor(k.aes, c, data);
+    aes_ctr32_xor_core(k.aes, c, data);
 }
 
 // Encrypts data in place and writes the 16-byte tag. Never seal two
 // messages under the same key and nonce. Use a 12-byte nonce unless a
 // protocol demands another length.
 fn aes_gcm_seal(k: const AesGcm&, nonce: const u8[:], aad: const u8[:], data: u8[:], tag: u8[:]) {
+    aes_gcm_seal_core(k, nonce, aad, data, tag);
+    wipe_small_stack();
+}
+recursive fn aes_gcm_seal_core(k: const AesGcm&, nonce: const u8[:], aad: const u8[:], data: u8[:], tag: u8[:]) {
+    if wipe_count == 0 {
+        aes_gcm_seal_core(k, nonce, aad, data, tag);
+        wipe_count += 1;
+    }
     let start = aes_gcm_start(k, nonce);
     aes_gcm_xor(k, start, data);
     aes_gcm_tag(k, start, aad, data, tag);
@@ -137,6 +168,16 @@ fn aes_gcm_seal(k: const AesGcm&, nonce: const u8[:], aad: const u8[:], data: u8
 // Checks the tag, then decrypts data in place. On false data is untouched
 // and must not be used.
 fn aes_gcm_open(k: const AesGcm&, nonce: const u8[:], aad: const u8[:], data: u8[:], tag: const u8[:]) -> bool {
+    let result = aes_gcm_open_core(k, nonce, aad, data, tag);
+    wipe_small_stack();
+    return result;
+}
+recursive fn aes_gcm_open_core(k: const AesGcm&, nonce: const u8[:], aad: const u8[:], data: u8[:], tag: const u8[:]) -> bool {
+    if wipe_count == 0 {
+        let again = aes_gcm_open_core(k, nonce, aad, data, tag);
+        wipe_count += 1;
+        return again;
+    }
     let start = aes_gcm_start(k, nonce);
     var want: u8[16] = [0; 16];
     aes_gcm_tag(k, start, aad, data, want);
