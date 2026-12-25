@@ -186,8 +186,8 @@ fn main() {
 ./build/hash.elf sha256 < README.md
 ```
 
-[build.sh](build.sh) downloads and verifies goosew v2026.6-24 and wtime-aot
-v0.18.48 on Linux x86-64, then produces a Wasm file and a standalone ELF. If
+[build.sh](build.sh) downloads and verifies goosew v2026.6-25 and wtime-aot
+v0.18.52 on Linux x86-64, then produces a Wasm file and a standalone ELF. If
 you build another way, pass `--wasm-sparse-stacks` to goosew. Without it
 AES-GCM ran 2.5 times slower and X25519 almost 5 times.
 

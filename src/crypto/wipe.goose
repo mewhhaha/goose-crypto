@@ -171,6 +171,23 @@ recursive fn wipe_vectors(z: u64) -> u64 {
         + x8 + x9 + x10 + x11 + x12 + x13 + x14 + x15) as! u64;
 }
 
+// Copies of a few dozen bytes go through registers that wtime-aot, since
+// v0.18.51, gives to no variable of a function with a loop. The copy of 64
+// bytes uses all four. The loop makes wtime-aot compile it that way.
+recursive fn wipe_fixed_copies(z: u64) {
+    var from: u64[8] = [z; 8];
+    var to: u64[8] = [z; 8];
+    for i in 0..2 + z as! i64 {
+        from[i] = z;
+        to = from;
+        wipe_seen(to);
+    }
+    if wipe_count == 0 {
+        wipe_fixed_copies(z);
+        wipe(to);
+    }
+}
+
 // The C library copies memory through vector registers of its own choice,
 // which depend on the size and the CPU. These three sizes use all of them. The
 // compiler cannot know the sizes, so the copies stay calls to the C library.
@@ -192,6 +209,7 @@ fn wipe_all_frames(depth: i64) {
     let z = wipe_count >> 63;
     wipe_copies(z as! i64);
     wipe_count += wipe_frames(depth, z) + wipe_frames_twice(depth, z) + wipe_vectors(z) + 1;
+    wipe_fixed_copies(z);
 }
 
 // Erases what the last operation left on the stack. Operations with a key do
