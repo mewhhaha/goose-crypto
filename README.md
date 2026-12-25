@@ -186,8 +186,8 @@ fn main() {
 ./build/hash.elf sha256 < README.md
 ```
 
-[build.sh](build.sh) downloads and verifies goosew v2026.6-25 and wtime-aot
-v0.18.52 on Linux x86-64, then produces a Wasm file and a standalone ELF. If
+[build.sh](build.sh) downloads and verifies goosew v2026.6-26 and wtime-aot
+v0.18.53 on Linux x86-64, then produces a Wasm file and a standalone ELF. If
 you build another way, pass `--wasm-sparse-stacks` to goosew. Without it
 AES-GCM ran 2.5 times slower and X25519 almost 5 times.
 
@@ -202,9 +202,9 @@ through Wasm. A constant-time AES in software also costs far more than one with
 lookup tables, which can leak the key through the cache. P-256 key exchange
 and verifying are 7 to 8 times slower than OpenSSL, and signing 20 times.
 
-Erasing secrets adds about 2 µs to each operation with a key, and about 6 µs
-for P-256, Ed25519 and Argon2id. That matters only for short messages, where
-it more than doubles the time.
+Erasing secrets adds about 1 µs to each operation with a key. P-256, Ed25519
+and Argon2id erase more, but that is too little to measure beside their own
+time. It matters only for short messages, where it can double the time.
 
 | Primitive | Input | goose-crypto | OpenSSL | OpenSSL, portable code |
 |---|---|---:|---:|---:|
@@ -233,16 +233,18 @@ it more than doubles the time.
 | argon2id | one operation | 277 ms | 165 ms | not measured |
 
 Each number is the fastest of five rounds on one thread of a shared cloud
-machine, where other work slows some rounds. goosew was v2026.6-24 and OpenSSL
-is 3.0.13 as Ubuntu builds it, except for Argon2id, where it is the newer one
-in Python's `cryptography`. The portable column hides the CPU's crypto and
+machine, where other work slows some rounds. goosew was v2026.6-24. With
+v2026.6-26 and wtime v0.18.53 the 64 B rows that use a key take 25 to 36% less
+time than with the releases before, measured on another machine. Most other rows
+change by less than 6%. OpenSSL is 3.0.13 as Ubuntu builds it, except for
+Argon2id, where it is the newer one in Python's `cryptography`. The portable column hides the CPU's crypto and
 vector instructions from OpenSSL, which leaves its plain x86-64 code. More
 lanes do not make Argon2id faster here, because the library uses one thread.
 The [samples](docs/benchmarks/speed.tsv) include every round. To repeat it,
 run `./build.sh tests/bench.goose` and then `python3 tests/bench.py`.
 
 Building the test program, which contains every primitive, takes about
-0.1 seconds and gives a 360 KB executable.
+0.1 seconds and gives a 300 KB executable.
 
 ## Tests
 

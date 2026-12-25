@@ -32,16 +32,16 @@ unpack() {
 if [[ -n "${GOOSEW:-}" ]]; then
     goosew_bin="$GOOSEW"
 else
-    pkg=goose-to-wasm-v2026.6-25-linux-x64
-    unpack "https://github.com/mewhhaha/goose-to-wasm/releases/download/v2026.6-25/$pkg.tar.gz" \
-        ba5cd0b5590651c7c8708f4aad5e3de1ab466642d9e9b05a7cb65f87812c4d77
+    pkg=goose-to-wasm-v2026.6-26-linux-x64
+    unpack "https://github.com/mewhhaha/goose-to-wasm/releases/download/v2026.6-26/$pkg.tar.gz" \
+        c5c2b849f18ca5450d41a009cf12ece450a928c0ec91a43dce3ee54260fc6f56
     goosew_bin="$unpacked/$pkg/bin/goosew"
 fi
 if [[ -n "${WTIME_AOT:-}" ]]; then
     wtime_bin="$WTIME_AOT"
 else
-    unpack "https://github.com/mewhhaha/wtime/releases/download/v0.18.52/wtime-aot-v0.18.52-x86_64-unknown-linux-gnu.tar.gz" \
-        6c2a5669b9160bdf1ce2d47b8738cf2a0e42525a3524289a272e729ba62fcd28
+    unpack "https://github.com/mewhhaha/wtime/releases/download/v0.18.53/wtime-aot-v0.18.53-x86_64-unknown-linux-gnu.tar.gz" \
+        843e96faff1f481a9513af1bda4ea819085a739702e15426442db4d7b966ae02
     wtime_bin="$unpacked/wtime-aot"
 fi
 
