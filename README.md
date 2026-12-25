@@ -204,7 +204,8 @@ and verifying are 7 to 8 times slower than OpenSSL, and signing 20 times.
 
 Erasing secrets adds about 1 µs to each operation with a key. P-256, Ed25519
 and Argon2id erase more, but that is too little to measure beside their own
-time. It matters only for short messages, where it can double the time.
+time. It matters only for short messages, where it can more than double the
+time.
 
 | Primitive | Input | goose-crypto | OpenSSL | OpenSSL, portable code |
 |---|---|---:|---:|---:|
@@ -237,11 +238,12 @@ machine, where other work slows some rounds. goosew was v2026.6-24. With
 v2026.6-26 and wtime v0.18.53 the 64 B rows that use a key take 25 to 36% less
 time than with the releases before, measured on another machine. Most other rows
 change by less than 6%. OpenSSL is 3.0.13 as Ubuntu builds it, except for
-Argon2id, where it is the newer one in Python's `cryptography`. The portable column hides the CPU's crypto and
-vector instructions from OpenSSL, which leaves its plain x86-64 code. More
-lanes do not make Argon2id faster here, because the library uses one thread.
-The [samples](docs/benchmarks/speed.tsv) include every round. To repeat it,
-run `./build.sh tests/bench.goose` and then `python3 tests/bench.py`.
+Argon2id, where it is the newer one in Python's `cryptography`. The portable
+column hides the CPU's crypto and vector instructions from OpenSSL, which
+leaves its plain x86-64 code. More lanes do not make Argon2id faster here,
+because the library uses one thread. The [samples](docs/benchmarks/speed.tsv)
+include every round. To repeat it, run `./build.sh tests/bench.goose` and then
+`python3 tests/bench.py`.
 
 Building the test program, which contains every primitive, takes about
 0.1 seconds and gives a 300 KB executable.
