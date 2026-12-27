@@ -186,21 +186,22 @@ fn main() {
 ./build/hash.elf sha256 < README.md
 ```
 
-[build.sh](build.sh) downloads and verifies goosew v2026.6-26 and wtime-aot
-v0.18.53 on Linux x86-64, then produces a Wasm file and a standalone ELF. If
+[build.sh](build.sh) downloads and verifies goosew v2026.6-33 and wtime-aot
+v0.18.58 on Linux x86-64, then produces a Wasm file and a standalone ELF. If
 you build another way, pass `--wasm-sparse-stacks` to goosew. Without it
 AES-GCM ran 2.5 times slower and X25519 almost 5 times.
 
 ## Speed
 
-**OpenSSL is faster at everything here except BLAKE2b, where the two are about
-level.** Against its portable code, bulk SHA-2 and AES-GCM run at 80 to 100%
-of the speed, ChaCha20-Poly1305 at two thirds and SHA-1 at a third. Against
-its default code, which uses the CPU's SHA and AES instructions, SHA-256 is 6
-times slower and AES-GCM about 160 times. Goose cannot reach those instructions
-through Wasm. A constant-time AES in software also costs far more than one with
-lookup tables, which can leak the key through the cache. P-256 key exchange
-and verifying are 7 to 8 times slower than OpenSSL, and signing 20 times.
+**OpenSSL is faster at nearly everything here. BLAKE2b is a little faster in
+Goose, and SHA-512 of short data about level.** Against its portable code,
+bulk SHA-2 runs at 96 to 100% of the speed, AES-GCM at about 80%,
+ChaCha20-Poly1305 at two thirds and SHA-1 at 40%. Against its default code,
+which uses the CPU's SHA and AES instructions, SHA-256 is 4 times slower and
+AES-GCM about 140 times. Goose cannot reach those instructions through Wasm. A
+constant-time AES in software also costs far more than one with lookup tables,
+which can leak the key through the cache. P-256 key exchange and verifying are
+6 to 7 times slower than OpenSSL, and signing 16 times.
 
 Erasing secrets adds about 1 µs to each operation with a key. P-256, Ed25519
 and Argon2id erase more, but that is too little to measure beside their own
@@ -209,41 +210,39 @@ time.
 
 | Primitive | Input | goose-crypto | OpenSSL | OpenSSL, portable code |
 |---|---|---:|---:|---:|
-| sha256 | 64 B | 0.48 µs | 0.14 µs | 0.45 µs |
-| sha512 | 64 B | 0.32 µs | 0.30 µs | 0.33 µs |
-| blake2b | 64 B | 0.20 µs | 0.26 µs | 0.25 µs |
-| hmac-sha256 | 64 B | 2.72 µs | 0.23 µs | 0.85 µs |
-| hmac-sha1 | 64 B | 3.76 µs | 0.25 µs | 0.43 µs |
-| chacha20-poly1305 | 64 B | 1.66 µs | 0.10 µs | 0.13 µs |
-| aes-128-gcm | 64 B | 2.39 µs | 0.02 µs | 0.53 µs |
-| aes-256-gcm | 64 B | 2.55 µs | 0.02 µs | 0.70 µs |
-| sha256 | 16 KiB | 324 MB/s | 1,830 MB/s | 373 MB/s |
-| sha512 | 16 KiB | 540 MB/s | 749 MB/s | 603 MB/s |
-| blake2b | 16 KiB | 952 MB/s | 916 MB/s | 834 MB/s |
-| hmac-sha256 | 16 KiB | 332 MB/s | 1,799 MB/s | 388 MB/s |
-| hmac-sha1 | 16 KiB | 234 MB/s | 1,949 MB/s | 722 MB/s |
-| chacha20-poly1305 | 16 KiB | 385 MB/s | 3,811 MB/s | 584 MB/s |
-| aes-128-gcm | 16 KiB | 104 MB/s | 17,440 MB/s | 125 MB/s |
-| aes-256-gcm | 16 KiB | 88 MB/s | 13,820 MB/s | 88 MB/s |
-| x25519 | one operation | 84.55 µs | 29.30 µs | 39.08 µs |
-| ed25519-sign | one operation | 163.28 µs | 37.78 µs | 38.28 µs |
-| ed25519-verify | one operation | 136.27 µs | 110.38 µs | 92.20 µs |
-| p256-shared | one operation | 407.75 µs | 50.86 µs | 54.97 µs |
-| ecdsa-p256-sign | one operation | 435.04 µs | 21.54 µs | 24.42 µs |
-| ecdsa-p256-verify | one operation | 491.65 µs | 64.30 µs | 63.19 µs |
-| argon2id | one operation | 277 ms | 165 ms | not measured |
+| sha256 | 64 B | 0.51 µs | 0.21 µs | 0.55 µs |
+| sha512 | 64 B | 0.36 µs | 0.38 µs | 0.42 µs |
+| blake2b | 64 B | 0.20 µs | 0.31 µs | 0.31 µs |
+| hmac-sha256 | 64 B | 2.05 µs | 0.33 µs | 0.84 µs |
+| hmac-sha1 | 64 B | 1.92 µs | 0.29 µs | 0.50 µs |
+| chacha20-poly1305 | 64 B | 1.16 µs | 0.12 µs | 0.16 µs |
+| aes-128-gcm | 64 B | 1.98 µs | 0.03 µs | 0.57 µs |
+| aes-256-gcm | 64 B | 2.30 µs | 0.03 µs | 0.74 µs |
+| sha256 | 16 KiB | 308 MB/s | 1,265 MB/s | 314 MB/s |
+| sha512 | 16 KiB | 485 MB/s | 612 MB/s | 485 MB/s |
+| blake2b | 16 KiB | 828 MB/s | 779 MB/s | 769 MB/s |
+| hmac-sha256 | 16 KiB | 297 MB/s | 1,250 MB/s | 309 MB/s |
+| hmac-sha1 | 16 KiB | 288 MB/s | 1,580 MB/s | 691 MB/s |
+| chacha20-poly1305 | 16 KiB | 326 MB/s | 3,625 MB/s | 481 MB/s |
+| aes-128-gcm | 16 KiB | 89 MB/s | 12,415 MB/s | 117 MB/s |
+| aes-256-gcm | 16 KiB | 73 MB/s | 10,886 MB/s | 90 MB/s |
+| x25519 | one operation | 101.78 µs | 36.64 µs | 41.21 µs |
+| ed25519-sign | one operation | 177.10 µs | 42.27 µs | 42.45 µs |
+| ed25519-verify | one operation | 164.67 µs | 113.99 µs | 113.06 µs |
+| p256-shared | one operation | 351.92 µs | 53.47 µs | 57.92 µs |
+| ecdsa-p256-sign | one operation | 388.08 µs | 23.74 µs | 27.27 µs |
+| ecdsa-p256-verify | one operation | 439.76 µs | 70.21 µs | 76.15 µs |
+| argon2id | one operation | 179 ms | 177 ms | not measured |
 
 Each number is the fastest of five rounds on one thread of a shared cloud
-machine, where other work slows some rounds. goosew was v2026.6-24. With
-v2026.6-26 and wtime v0.18.53 the 64 B rows that use a key take 25 to 36% less
-time than with the releases before, measured on another machine. Most other rows
-change by less than 6%. OpenSSL is 3.0.13 as Ubuntu builds it, except for
-Argon2id, where it is the newer one in Python's `cryptography`. The portable
-column hides the CPU's crypto and vector instructions from OpenSSL, which
-leaves its plain x86-64 code. More lanes do not make Argon2id faster here,
-because the library uses one thread. The [samples](docs/benchmarks/speed.tsv)
-include every round. To repeat it, run `./build.sh tests/bench.goose` and then
-`python3 tests/bench.py`.
+machine, where other work slows some rounds. goosew was v2026.6-33 and
+wtime-aot v0.18.58. OpenSSL is 3.0.13 as Ubuntu builds it, except for Argon2id,
+where it is the newer one in Python's `cryptography`. The portable column hides
+the CPU's crypto and vector instructions from OpenSSL, which leaves its plain
+x86-64 code. More lanes do not make Argon2id faster here, because the library
+uses one thread. The [samples](docs/benchmarks/speed.tsv) include every round.
+To repeat it, run `./build.sh tests/bench.goose` and then `python3
+tests/bench.py`.
 
 Building the test program, which contains every primitive, takes about
 0.1 seconds and gives a 300 KB executable.
