@@ -130,24 +130,29 @@ recursive fn wipe_frames_twice(depth: i64, z: u64) -> u64 {
 }
 
 // Replaces what is left in the 16 vector registers of x86-64. Each variable is
-// 0.0 and needs a register of its own until the loop ends.
+// 0.0 and needs a register of its own until the loop ends. Arithmetic on an f64
+// leaves the register's upper half as it was in the first operand, and turning an
+// integer into one keeps the old upper half of some register. Only a load clears
+// it. So the 0.0 comes from memory, at a place the compiler cannot know.
 recursive fn wipe_vectors(z: u64) -> u64 {
-    var x0 = z as! f64;
-    var x1 = z as! f64;
-    var x2 = z as! f64;
-    var x3 = z as! f64;
-    var x4 = z as! f64;
-    var x5 = z as! f64;
-    var x6 = z as! f64;
-    var x7 = z as! f64;
-    var x8 = z as! f64;
-    var x9 = z as! f64;
-    var x10 = z as! f64;
-    var x11 = z as! f64;
-    var x12 = z as! f64;
-    var x13 = z as! f64;
-    var x14 = z as! f64;
-    var x15 = z as! f64;
+    var zeros: f64[4] = [z as! f64; 4];
+    let zero = zeros[z as! i64];
+    var x0 = zero;
+    var x1 = zero;
+    var x2 = zero;
+    var x3 = zero;
+    var x4 = zero;
+    var x5 = zero;
+    var x6 = zero;
+    var x7 = zero;
+    var x8 = zero;
+    var x9 = zero;
+    var x10 = zero;
+    var x11 = zero;
+    var x12 = zero;
+    var x13 = zero;
+    var x14 = zero;
+    var x15 = zero;
     for i in 0..2 + z as! i64 {
         x0 = x0 * x3 + x1;
         x1 = x1 * x10 + x2;
@@ -173,11 +178,18 @@ recursive fn wipe_vectors(z: u64) -> u64 {
 
 // Copies of a few dozen bytes go through registers that wtime-aot, since
 // v0.18.51, gives to no variable of a function with a loop. The copy of 64
-// bytes uses all four. The loop makes wtime-aot compile it that way.
+// bytes uses all four. The loop makes wtime-aot compile it that way. Without
+// optimizations, Clang copies the state of a hash through up to eight registers
+// that nothing else uses there. The copy of 256 bytes takes all of those.
 recursive fn wipe_fixed_copies(z: u64) {
     var from: u64[8] = [z; 8];
     var to: u64[8] = [z; 8];
+    var wide: u64[32] = [z; 32];
+    var wide_to: u64[32] = [z; 32];
     for i in 0..2 + z as! i64 {
+        wide[i] = z;
+        wide_to = wide;
+        wipe_seen(wide_to);
         from[i] = z;
         to = from;
         wipe_seen(to);
@@ -185,6 +197,7 @@ recursive fn wipe_fixed_copies(z: u64) {
     if wipe_count == 0 {
         wipe_fixed_copies(z);
         wipe(to);
+        wipe(wide_to);
     }
 }
 
@@ -207,20 +220,25 @@ recursive fn wipe_copies(z: i64) {
 
 fn wipe_all_frames(depth: i64) {
     let z = wipe_count >> 63;
-    wipe_copies(z as! i64);
     wipe_count += wipe_frames(depth, z) + wipe_frames_twice(depth, z) + wipe_vectors(z) + 1;
     wipe_fixed_copies(z);
 }
 
 // Erases what the last operation left on the stack. Operations with a key do
 // this themselves. Call it after hashing a secret with a plain hash.
+//
+// The copies come first. The dynamic linker saves all vector registers on the
+// stack when a program calls a function of the C library for the first time, so
+// they have to be clean before the stack is.
 fn wipe_stack() {
+    wipe_copies((wipe_count >> 63) as! i64);
     wipe_arrays_large();
     wipe_all_frames(36);
 }
 // Enough for everything except P-256, Ed25519, BLAKE2b and Argon2id, and
 // about three times faster.
 fn wipe_small_stack() {
+    wipe_copies((wipe_count >> 63) as! i64);
     wipe_arrays_small();
     wipe_all_frames(9);
 }
