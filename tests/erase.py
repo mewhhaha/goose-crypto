@@ -16,6 +16,7 @@ import hmac
 import os
 import pathlib
 import random
+import resource
 import subprocess
 import sys
 
@@ -58,6 +59,9 @@ PEER = ec.derive_private_key(7, ec.SECP256R1()).public_key().public_bytes(
     Encoding.X962, PublicFormat.UncompressedPoint)
 PAGE = 4096
 REGISTERS = "registers"
+# A native Goose program reserves terabytes of addresses, and searching them takes
+# hours. It makes do with less if the system doesn't give it that much.
+ADDRESSES = 32 << 30
 
 libc = ctypes.CDLL(None, use_errno=True)
 libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
@@ -137,7 +141,8 @@ def read_registers(pid):
 def run(program, op, secret):
     """Returns the memory and registers of the program after one operation."""
     process = subprocess.Popen(["setarch", "-R", program], stdin=subprocess.PIPE,
-                               stdout=subprocess.PIPE, env={"PATH": os.defpath})
+                               stdout=subprocess.PIPE, env={"PATH": os.defpath},
+                               preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_AS, (ADDRESSES, ADDRESSES)))
     process.stdin.write(op.encode() + secret + PEER)
     process.stdin.flush()
     if process.stdout.readline() != b"done\n":
